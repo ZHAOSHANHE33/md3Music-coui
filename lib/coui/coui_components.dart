@@ -668,6 +668,245 @@ class CouiMiniPlayer extends StatelessWidget {
   }
 }
 
+
+/// 5. 播放页传输胶囊（Apple Music 风格）：上一曲 / 播放暂停 / 下一曲 合成一枚
+/// 主色着色的三连圆角胶囊，段与段之间留细缝；每段自带按压回弹、顶部玻璃高光、
+/// 同色柔光投影；中央播放键用缩放淡入在 play/pause 间切换。
+/// 左右两端（播放模式 / 收藏）保持上游裸图标，不套玻璃底。
+class CouiAmTransportBar extends StatelessWidget {
+  const CouiAmTransportBar({
+    super.key,
+    required this.isPlaying,
+    this.onPrevious,
+    this.onPlayPause,
+    this.onNext,
+    this.isExpanded = false,
+  });
+
+  final bool isPlaying;
+  final VoidCallback? onPrevious;
+  final VoidCallback? onPlayPause;
+  final VoidCallback? onNext;
+
+  /// 紧凑档（小屏 / 横屏常驻）：胶囊略矮略窄。
+  final bool isExpanded;
+
+  @override
+  Widget build(BuildContext context) {
+    final ext = CouiThemeExtension.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    if (!ext.enabled) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            onPressed: onPrevious,
+            icon: const Icon(Icons.skip_previous_rounded),
+          ),
+          IconButton(
+            onPressed: onPlayPause,
+            icon: Icon(isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded),
+          ),
+          IconButton(
+            onPressed: onNext,
+            icon: const Icon(Icons.skip_next_rounded),
+          ),
+        ],
+      );
+    }
+
+    final double h = isExpanded ? 56 : 64;
+    final double sideW = isExpanded ? 74 : 88;
+    final double playW = isExpanded ? 82 : 96;
+    const double gap = 3;
+    final double radius = h * 0.44;
+    final Color accent = scheme.primary;
+    final Color iconColor = scheme.onPrimary;
+    final double skipIcon = isExpanded ? 26 : 30;
+    final double playIcon = isExpanded ? 32 : 38;
+
+    return RepaintBoundary(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _CouiTransportSegment(
+            width: sideW,
+            height: h,
+            radius: radius,
+            color: accent,
+            onTap: onPrevious,
+            semanticLabel: '上一首',
+            child: Icon(Icons.skip_previous_rounded, size: skipIcon, color: iconColor),
+          ),
+          const SizedBox(width: gap),
+          _CouiTransportSegment(
+            width: playW,
+            height: h,
+            radius: radius,
+            color: accent,
+            onTap: onPlayPause,
+            semanticLabel: isPlaying ? '暂停' : '播放',
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 190),
+              switchInCurve: Curves.easeOut,
+              switchOutCurve: Curves.easeIn,
+              transitionBuilder: (child, animation) => ScaleTransition(
+                scale: animation,
+                child: FadeTransition(opacity: animation, child: child),
+              ),
+              child: Icon(
+                isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                key: ValueKey<bool>(isPlaying),
+                size: playIcon,
+                color: iconColor,
+              ),
+            ),
+          ),
+          const SizedBox(width: gap),
+          _CouiTransportSegment(
+            width: sideW,
+            height: h,
+            radius: radius,
+            color: accent,
+            onTap: onNext,
+            semanticLabel: '下一首',
+            child: Icon(Icons.skip_next_rounded, size: skipIcon, color: iconColor),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CouiTransportSegment extends StatefulWidget {
+  const _CouiTransportSegment({
+    required this.width,
+    required this.height,
+    required this.radius,
+    required this.color,
+    required this.onTap,
+    required this.semanticLabel,
+    required this.child,
+  });
+
+  final double width;
+  final double height;
+  final double radius;
+  final Color color;
+  final VoidCallback? onTap;
+  final String semanticLabel;
+  final Widget child;
+
+  @override
+  State<_CouiTransportSegment> createState() => _CouiTransportSegmentState();
+}
+
+class _CouiTransportSegmentState extends State<_CouiTransportSegment> {
+  bool _pressed = false;
+
+  void _setPressed(bool value) {
+    if (_pressed == value) return;
+    setState(() => _pressed = value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Color c = widget.color;
+    final BorderRadius radius = BorderRadius.circular(widget.radius);
+    final Color top = Color.lerp(c, Colors.white, 0.14)!;
+    final Color bottom = Color.lerp(c, Colors.black, 0.10)!;
+    return AnimatedScale(
+      scale: _pressed ? 0.93 : 1.0,
+      duration: const Duration(milliseconds: 110),
+      curve: Curves.easeOut,
+      child: SizedBox(
+        width: widget.width,
+        height: widget.height,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            boxShadow: [
+              // 同色柔光 + 轻贴地影，模拟凝光材质的透光边。
+              BoxShadow(
+                color: c.withValues(alpha: 0.30),
+                blurRadius: widget.height * 0.28,
+                offset: Offset(0, widget.height * 0.09),
+              ),
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.12),
+                blurRadius: 3,
+                offset: const Offset(0, 1),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: radius,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [top, c, bottom],
+                      stops: const [0.0, 0.55, 1.0],
+                    ),
+                  ),
+                ),
+                // 顶部玻璃高光
+                Positioned(
+                  left: 6,
+                  right: 6,
+                  top: 1.5,
+                  height: widget.height * 0.42,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.vertical(
+                          top: Radius.circular(widget.radius),
+                        ),
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.white.withValues(alpha: 0.22),
+                            Colors.white.withValues(alpha: 0.0),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Material(
+                  color: Colors.transparent,
+                  child: Semantics(
+                    button: true,
+                    label: widget.semanticLabel,
+                    child: InkWell(
+                      onTap: widget.onTap == null
+                          ? null
+                          : () {
+                              _setPressed(false);
+                              widget.onTap!();
+                            },
+                      onHighlightChanged: _setPressed,
+                      splashFactory: NoSplash.splashFactory,
+                      highlightColor: Colors.white.withValues(alpha: 0.10),
+                      hoverColor: Colors.white.withValues(alpha: 0.06),
+                      child: Center(child: widget.child),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _CouiMiniIconButton extends StatelessWidget {
   const _CouiMiniIconButton({
     required this.icon,
