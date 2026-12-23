@@ -41,9 +41,9 @@ class GithubReleaseClient implements ReleaseSource {
             ),
           );
 
-  /// 检测目标（唯一来源；换仓库只改这两行）
-  static const String owner = 'zzyoxml';
-  static const String repo = 'md3Music';
+  /// 检测目标：COUI fork 自更新仓库（替换上游 zzyoxml/md3Music）
+  static const String owner = 'ZHAOSHANHE33';
+  static const String repo = 'md3Music-coui';
 
   /// GitHub 要求 User-Agent 非空，显式声明产品标识避免被拒。
   static const String userAgent = 'MD3Music';
