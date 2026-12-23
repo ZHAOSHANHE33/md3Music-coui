@@ -6,7 +6,7 @@ on:
     branches: [rust-local-force]
 
 permissions:
-  contents: read
+  contents: write
   actions: read
 
 concurrency:
@@ -111,3 +111,25 @@ jobs:
           path: build/app/outputs/flutter-apk/MD3Music-standard-arm64-v8a.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish GitHub Release automatically
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk="build/app/outputs/flutter-apk/MD3Music-standard-arm64-v8a.apk"
+          ver="$(grep -m1 '^version:' pubspec.yaml | sed 's/^version:[[:space:]]*//' | cut -d+ -f1)"
+          tag="v${ver}"
+          pre_args=()
+          if gh release view "$tag" >/dev/null 2>&1; then
+            n=1
+            while gh release view "${tag}-rc.${n}" >/dev/null 2>&1; do n=$((n + 1)); done
+            tag="${tag}-rc.${n}"
+            pre_args=(--prerelease)
+          fi
+          sha256sum "$apk" > "${apk}.sha256"
+          gh release create "$tag" "$apk" "${apk}.sha256" \
+            --title "$tag" \
+            --notes "COUI 凝光主题 · Android 16+ arm64-v8a · 固定签名可覆盖安装" \
+            "${pre_args[@]}"
+          echo "published release: $tag"

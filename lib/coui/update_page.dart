@@ -23,6 +23,7 @@ class _UpdatePageState extends State<UpdatePage> {
   bool _downloading = false;
   int _progress = 0;
   String _progressSource = '';
+  bool _includePrerelease = false;
 
   bool get _hasUpdate => _release != null &&
       AutoUpdateService.isNewer(_release!.version, _currentVersion);
@@ -38,6 +39,7 @@ class _UpdatePageState extends State<UpdatePage> {
       final info = await PackageInfo.fromPlatform();
       if (mounted) setState(() => _currentVersion = info.version);
     } catch (_) {}
+    _includePrerelease = await AutoUpdateService.getIncludePrerelease();
     await _check();
   }
 
@@ -49,7 +51,10 @@ class _UpdatePageState extends State<UpdatePage> {
       _failureReason = null;
     });
     try {
-      final rel = await AutoUpdateService.checkLatest(force: force);
+      final rel = await AutoUpdateService.checkLatest(
+        force: force,
+        includePrerelease: _includePrerelease,
+      );
       if (!mounted) return;
       if (rel == null || rel.bestApk == null) {
         setState(() => _failureReason = '最新 Release 中没有 APK 资产');
@@ -149,6 +154,21 @@ class _UpdatePageState extends State<UpdatePage> {
                   latest: _release?.version,
                   status: _statusText,
                   contourAlpha: ext.contourAlpha,
+                ),
+                const SizedBox(height: 14),
+                CouiGlassContainer(
+                  radius: 24,
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+                  child: SwitchListTile(
+                    title: const Text('检查预发布版'),
+                    subtitle: const Text('开启后可检测 Pre / Release Candidate 版本'),
+                    value: _includePrerelease,
+                    onChanged: (v) async {
+                      setState(() => _includePrerelease = v);
+                      await AutoUpdateService.setIncludePrerelease(v);
+                      await _check(force: true);
+                    },
+                  ),
                 ),
                 if (_failureReason == null) ...[
                   const SizedBox(height: 14),

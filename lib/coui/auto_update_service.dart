@@ -22,6 +22,7 @@ class AutoUpdateService {
   static const String repo = 'md3Music-coui';
   static const String preferredAsset = 'MD3Music-standard-arm64-v8a.apk';
   static const String cacheKey = 'coui_update_cache_v1';
+  static const String includePrereleaseKey = 'coui_update_include_prerelease';
   static const Duration cacheTtl = Duration(minutes: 10);
   static const MethodChannel _channel =
       MethodChannel('com.md3music.md3music/coui_updater');
@@ -41,24 +42,41 @@ class AutoUpdateService {
       'https://api.github.com/repos/$owner/$repo/releases?per_page=30';
   static String get repoPageUrl => 'https://github.com/$owner/$repo';
 
-  /// 查最新正式版 Release 及其 APK 资产，返回 null 表示没有 Release。
-  static Future<UpdateRelease?> checkLatest({bool force = false}) async {
+  /// 是否检查预发布版（开关持久化）。
+  static Future<bool> getIncludePrerelease() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(includePrereleaseKey) ?? false;
+  }
+
+  static Future<void> setIncludePrerelease(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(includePrereleaseKey, value);
+  }
+
+  /// 查最新 Release 及其 APK 资产；includePrerelease 控制是否纳入预发布版。
+  static Future<UpdateRelease?> checkLatest({
+    bool force = false,
+    bool? includePrerelease,
+  }) async {
+    final pre = includePrerelease ?? await getIncludePrerelease();
     if (!force) {
       final cached = await _readCache();
-      if (cached != null) return cached;
+      if (cached != null && (pre || !cached.prerelease)) return cached;
     }
     final releases = await _fetchFromApi();
     final usedApi = releases != null;
     final list = releases ?? await _fetchFromAtom();
     if (list.isEmpty) {
       final stale = await _readCache(ignoreTtl: true);
-      if (stale != null) return stale;
+      if (stale != null && (pre || !stale.prerelease)) return stale;
       throw const UpdateException('无法获取更新信息，请检查网络');
     }
-    final latest = list.firstWhere(
-      (r) => !r.prerelease,
-      orElse: () => list.first,
-    );
+    final latest = pre
+        ? list.first
+        : list.firstWhere(
+            (r) => !r.prerelease,
+            orElse: () => list.first,
+          );
     await _writeCache(latest, usedApi: usedApi);
     return latest;
   }
@@ -265,7 +283,8 @@ class AutoUpdateService {
           title: title,
           notes: notes,
           pageUrl: 'https://github.com/$owner/$repo/releases/tag/$tag',
-          prerelease: false,
+          prerelease: RegExp(r'-(rc|beta|alpha|pre)', caseSensitive: false)
+              .hasMatch(tag),
           assets: assets,
         ));
       }
