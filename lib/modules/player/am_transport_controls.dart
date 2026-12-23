@@ -37,6 +37,7 @@ class AMTransportControls extends StatefulWidget {
     this.playIconColor = Colors.white,
     this.skipIconColor = Colors.white,
     this.morphDuration = const Duration(milliseconds: 280),
+    this.couiPrimary,
   });
 
   /// 当前是否正在播放：true 显示暂停形态，false 显示播放形态。
@@ -63,6 +64,10 @@ class AMTransportControls extends StatefulWidget {
 
   /// play↔pause 形变时长。
   final Duration morphDuration;
+
+  /// COUI 凝光（档位 ≥ 高）：非空时中央播放键换成主色渐变圆盘 + 轮廓光弧，
+  /// 图标仍为白色；为 null 时保持上游原样（纯白裸图标）。
+  final Color? couiPrimary;
 
   @override
   State<AMTransportControls> createState() => _AMTransportControlsState();
@@ -102,6 +107,57 @@ class _AMTransportControlsState extends State<AMTransportControls> {
     super.dispose();
   }
 
+  Widget _buildPlayButton() {
+    final IconButton button = IconButton(
+      tooltip: widget.isPlaying ? '暂停' : '播放',
+      iconSize: widget.playIconSize,
+      // tv: 播放键用本组件自持的节点（非 TV 构建传 null，IconButton 自建）。
+      focusNode: _tvPlayFocusNode,
+      onPressed: widget.onPlayPause,
+      style: IconButton.styleFrom(
+        foregroundColor: widget.playIconColor,
+      ),
+      icon: PlayPauseMorphIcon(
+        isPlaying: widget.isPlaying,
+        size: widget.playIconSize,
+        color: widget.playIconColor,
+        duration: widget.morphDuration,
+      ),
+    );
+    final primary = widget.couiPrimary;
+    if (primary == null) return button;
+    final light = Color.lerp(primary, Colors.white, 0.45)!;
+    final deep = Color.lerp(primary, Colors.black, 0.16)!;
+    final discSize = widget.playIconSize + 22;
+    return Container(
+      width: discSize,
+      height: discSize,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [light, primary, deep],
+          stops: const [0.0, 0.52, 1.0],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: primary.withValues(alpha: 0.55),
+            blurRadius: 26,
+            spreadRadius: -4,
+            offset: const Offset(0, 8),
+          ),
+          BoxShadow(
+            color: Colors.white.withValues(alpha: 0.28),
+            blurRadius: 1,
+            spreadRadius: 0.6,
+          ),
+        ],
+      ),
+      child: Center(child: button),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     // 整簇自建重绘边界（修「Windows 鼠标点暂停整窗卡一下」）。
@@ -139,22 +195,8 @@ class _AMTransportControlsState extends State<AMTransportControls> {
           SizedBox(width: widget.spacing),
           // 中央按钮：实心双轨形变。PlayPauseMorphIcon 内部自驱动
           // （isPlaying 翻转时前进/倒放），无需外部控制器。
-          IconButton(
-            tooltip: widget.isPlaying ? '暂停' : '播放',
-            iconSize: widget.playIconSize,
-            // tv: 播放键用本组件自持的节点（非 TV 构建传 null，IconButton 自建）。
-            focusNode: _tvPlayFocusNode,
-            onPressed: widget.onPlayPause,
-            style: IconButton.styleFrom(
-              foregroundColor: widget.playIconColor,
-            ),
-            icon: PlayPauseMorphIcon(
-              isPlaying: widget.isPlaying,
-              size: widget.playIconSize,
-              color: widget.playIconColor,
-              duration: widget.morphDuration,
-            ),
-          ),
+          // COUI 档位 ≥ 高：外面套一颗主色渐变圆盘（顶光 + 主色柔光 + 轮廓弧）。
+          _buildPlayButton(),
           SizedBox(width: widget.spacing),
           IconButton(
             tooltip: '下一首',

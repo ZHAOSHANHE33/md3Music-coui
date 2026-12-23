@@ -63,9 +63,38 @@ class AutoUpdateService {
       final cached = await _readCache();
       if (cached != null && (pre || !cached.prerelease)) return cached;
     }
-    final releases = await _fetchFromApi();
-    final usedApi = releases != null;
-    final list = releases ?? await _fetchFromAtom();
+    // API 与 Atom 并行竞速：API 被限流/超时的时候不必干等它，Atom 先回来就用 Atom。
+    final apiFuture = _fetchFromApi();
+    final atomFuture = _fetchFromAtom();
+    List<UpdateRelease>? apiList;
+    List<UpdateRelease>? atomList;
+    final completer = Completer<List<UpdateRelease>?>();
+    var settled = 0;
+    void settle() {
+      settled++;
+      final List<UpdateRelease>? pick =
+          (apiList != null && apiList!.isNotEmpty)
+              ? apiList
+              : (atomList != null && atomList!.isNotEmpty ? atomList : null);
+      if (pick != null && !completer.isCompleted) {
+        completer.complete(pick);
+      } else if (settled == 2 && !completer.isCompleted) {
+        completer.complete(null);
+      }
+    }
+
+    apiFuture.then((v) {
+      apiList = v;
+      settle();
+    }, onError: (_) => settle());
+    atomFuture.then((v) {
+      atomList = v;
+      settle();
+    }, onError: (_) => settle());
+    final List<UpdateRelease>? raced = await completer.future
+        .timeout(const Duration(seconds: 14), onTimeout: () => null);
+    final bool usedApi = raced != null && identical(raced, apiList);
+    final list = raced ?? <UpdateRelease>[];
     if (list.isEmpty) {
       final stale = await _readCache(ignoreTtl: true);
       if (stale != null && (pre || !stale.prerelease)) return stale;
@@ -287,8 +316,11 @@ class AutoUpdateService {
       req.headers.set('Accept', 'application/vnd.github+json');
       req.headers.set('X-GitHub-Api-Version', '2022-11-28');
       req.headers.set('User-Agent', 'MD3Music-COUI-Updater');
-      final resp = await req.close().timeout(const Duration(seconds: 20));
-      final body = await utf8.decoder.bind(resp).join();
+      final resp = await req.close().timeout(const Duration(seconds: 8));
+      final body = await utf8.decoder
+          .bind(resp)
+          .join()
+          .timeout(const Duration(seconds: 8));
       if (resp.statusCode != 200) return null;
       final arr = jsonDecode(body) as List<dynamic>;
       return arr
@@ -343,32 +375,51 @@ class AutoUpdateService {
       final resp = await req.close().timeout(const Duration(seconds: 20));
       if (resp.statusCode != 200) return const [];
       final xml = await utf8.decoder.bind(resp).join();
-      final entries = RegExp(r'<entry>([\s\S]*?)</entry>').allMatches(xml).toList();
-      final out = <UpdateRelease>[];
+      // 只解析最近 6 条（一个页面看得到的最新版本都在里面），资产页并行拉取。
+      final entries = RegExp(r'<entry>([\s\S]*?)</entry>')
+          .allMatches(xml)
+          .take(6)
+          .toList();
+      final parsed = <({String tag, String title, String notes, bool pre})>[];
       for (final m in entries) {
         final body = m.group(1) ?? '';
         final title = _xmlText(body, 'title');
-        final updated = _xmlText(body, 'updated');
         final link = RegExp(r'<link[^>]*href="([^"]+)"[^>]*rel="alternate"')
-            .firstMatch(body)?.group(1) ?? '';
-        final tag = link.split('/').lastWhere((s) => s.isNotEmpty, orElse: () => '');
+                .firstMatch(body)?.group(1) ??
+            '';
+        final tag =
+            link.split('/').lastWhere((s) => s.isNotEmpty, orElse: () => '');
         if (tag.isEmpty) continue;
         final content = _xmlText(body, 'content');
         final notes = content
-            .replaceAll('&lt;', '<').replaceAll('&gt;', '>')
-            .replaceAll('&quot;', '"').replaceAll('&#39;', "'")
+            .replaceAll('&lt;', '<')
+            .replaceAll('&gt;', '>')
+            .replaceAll('&quot;', '"')
+            .replaceAll('&#39;', "'")
             .replaceAll('&amp;', '&');
-        final assets = await _fetchExpandedAssets(tag);
-        out.add(UpdateRelease(
+        parsed.add((
           tag: tag,
-          version: _stripV(tag),
           title: title,
           notes: notes,
-          pageUrl: 'https://github.com/$owner/$repo/releases/tag/$tag',
-          prerelease: RegExp(r'-(rc|beta|alpha|pre)', caseSensitive: false)
+          pre: RegExp(r'-(rc|beta|alpha|pre)', caseSensitive: false)
               .hasMatch(tag),
-          assets: assets,
-          build: parseBuild(notes),
+        ));
+      }
+      final assetLists = await Future.wait(
+        parsed.map((e) => _fetchExpandedAssets(e.tag)),
+      );
+      final out = <UpdateRelease>[];
+      for (var i = 0; i < parsed.length; i++) {
+        final e = parsed[i];
+        out.add(UpdateRelease(
+          tag: e.tag,
+          version: _stripV(e.tag),
+          title: e.title,
+          notes: e.notes,
+          pageUrl: 'https://github.com/$owner/$repo/releases/tag/${e.tag}',
+          prerelease: e.pre,
+          assets: assetLists[i],
+          build: parseBuild(e.notes),
         ));
       }
       return out;
@@ -380,15 +431,19 @@ class AutoUpdateService {
   }
 
   static Future<List<UpdateAsset>> _fetchExpandedAssets(String tag) async {
-    final client = HttpClient();
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 4);
     try {
       final url =
           'https://github.com/$owner/$repo/releases/expanded_assets/${Uri.encodeComponent(tag)}';
       final req = await client.getUrl(Uri.parse(url));
       req.headers.set('User-Agent', 'MD3Music-COUI-Updater');
-      final resp = await req.close().timeout(const Duration(seconds: 15));
+      final resp = await req.close().timeout(const Duration(seconds: 8));
       if (resp.statusCode != 200) return const [];
-      final html = await utf8.decoder.bind(resp).join();
+      final html = await utf8.decoder
+          .bind(resp)
+          .join()
+          .timeout(const Duration(seconds: 8));
       final out = <UpdateAsset>[];
       for (final m in RegExp(r'href="([^"]+\.apk)"').allMatches(html)) {
         final raw = m.group(1) ?? '';
@@ -501,42 +556,73 @@ class AutoUpdateService {
 
   // ───────────────────────── 下载引擎 ─────────────────────────
 
-  /// 并行探测各线路首包速度（最多等 _probeTimeoutMs），按速度降序返回。
+  /// 并行探测各线路首包速度：总预算 1.6s，超时未回的线路排到最后兜底。
+  ///
+  /// 与 GhReleaseBoost（OkHttp 6s connect/read，等全部完成才排序）相比：
+  /// 这里单源 1.2s 连接 + 900ms 读超时，整体最多等 [_probeBudget] 就开下，
+  /// 不会因为某条死镜像把「正在测试下载线路…」拖到十几秒。
+  static const Duration _probeBudget = Duration(milliseconds: 1600);
+
   static Future<List<_DownloadSource>> _rankSources(
       List<_DownloadSource> sources) async {
-    final probed = await Future.wait(sources.map(_probeSource));
     final results = <(_DownloadSource, int)>[];
-    for (final p in probed) {
-      if (p != null) results.add(p);
+    final done = Completer<void>();
+    var pending = sources.length;
+    void onOne((_DownloadSource, int)? r) {
+      if (r != null) results.add(r);
+      pending--;
+      if (pending <= 0 && !done.isCompleted) done.complete();
     }
+
+    for (final s in sources) {
+      _probeSource(s).then(onOne, onError: (_) => onOne(null));
+    }
+    await Future.any([
+      done.future,
+      Future<void>.delayed(_probeBudget),
+    ]);
     if (results.isEmpty) return sources;
     results.sort((a, b) => b.$2.compareTo(a.$2));
-    return results.map((e) => e.$1).toList();
+    final ranked = results.map((e) => e.$1).toList();
+    for (final s in sources) {
+      if (!ranked.contains(s)) ranked.add(s);
+    }
+    return ranked;
   }
 
-  static Future<(_DownloadSource, int)?> _probeSource(
-      _DownloadSource s) async {
+  static Future<(_DownloadSource, int)?> _probeSource(_DownloadSource s) {
     final client = HttpClient()
-      ..connectionTimeout = const Duration(seconds: _probeTimeoutMs);
+      ..connectionTimeout = const Duration(milliseconds: 1200);
     final sw = Stopwatch()..start();
-    try {
-      final req = await client.getUrl(Uri.parse(s.url));
-      req.headers.set('Range', 'bytes=0-${_probeBytes - 1}');
-      req.headers.set('User-Agent', 'MD3Music-COUI-Updater');
-      final resp =
-          await req.close().timeout(const Duration(seconds: _probeTimeoutMs));
-      final data = await resp
-          .timeout(const Duration(seconds: _probeTimeoutMs))
-          .fold<BytesBuilder>(BytesBuilder(), (b, chunk) => b..add(chunk))
-          .then((b) => b.takeBytes());
-      if (data.length < 1024) return null;
-      return (s, (data.length * 1000) ~/ (sw.elapsedMilliseconds + 1));
-    } catch (_) {
-      return null;
-    } finally {
-      sw.stop();
-      client.close(force: true);
+    Future<(_DownloadSource, int)?> run() async {
+      try {
+        final req = await client.getUrl(Uri.parse(s.url));
+        req.headers.set('Range', 'bytes=0-${_probeBytes - 1}');
+        req.headers.set('User-Agent', 'MD3Music-COUI-Updater');
+        final resp =
+            await req.close().timeout(const Duration(milliseconds: 1300));
+        if (resp.statusCode != 200 && resp.statusCode != 206) return null;
+        final buf = BytesBuilder();
+        await for (final chunk
+            in resp.timeout(const Duration(milliseconds: 900))) {
+          buf.add(chunk);
+          if (buf.length >= _probeBytes) break;
+        }
+        final data = buf.takeBytes();
+        if (data.length < 1024) return null;
+        return (s, (data.length * 1000) ~/ (sw.elapsedMilliseconds + 1));
+      } catch (_) {
+        return null;
+      } finally {
+        sw.stop();
+        client.close(force: true);
+      }
     }
+
+    return run().timeout(_probeBudget, onTimeout: () {
+      client.close(force: true);
+      return null;
+    });
   }
 
   static Future<void> _downloadFrom(
@@ -561,7 +647,7 @@ class AutoUpdateService {
       final req = await client.getUrl(Uri.parse(source.url));
       req.headers.set('User-Agent', 'MD3Music-COUI-Updater');
       if (start > 0) req.headers.set('Range', 'bytes=$start-');
-      final resp = await req.close().timeout(const Duration(seconds: 30));
+      final resp = await req.close().timeout(const Duration(seconds: 9));
       if (resp.statusCode != 200 && resp.statusCode != 206) {
         throw UpdateException('HTTP ${resp.statusCode}');
       }

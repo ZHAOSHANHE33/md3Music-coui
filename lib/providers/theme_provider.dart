@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/layout/ui_density.dart';
 import '../core/services/custom_font_loader.dart';
 import '../core/theme/app_theme.dart';
+import '../coui/coui_player_glow.dart';
 import '../core/services/windows_default_font.dart';
 import '../data/repositories/settings_repository.dart';
 
@@ -21,6 +22,8 @@ class ThemeProvider extends ChangeNotifier {
   static const String _coverDynamicKey = 'use_cover_dynamic_color';
   static const String _amStylePlayerKey = 'use_am_style_player';
   static const String _couiStyleKey = 'use_coui_style';
+  // COUI 播放页精细化档位（0 低 / 1 中 / 2 高 / 3 极致）
+  static const String _couiPlayerGlowKey = 'coui_player_glow_level';
   static const String _manualSeedKey = 'manual_seed_color';
   static const String _oledBlackKey = 'use_oled_black';
   // 「显示大小」档位（安卓系统同名设置的语义，见 core/layout/ui_density.dart）
@@ -91,6 +94,7 @@ class ThemeProvider extends ChangeNotifier {
   bool _useAmStylePlayer = false;
   // COUI 凝光外观：本 fork 默认开启，与 Apple Music 播放页风格互斥。
   bool _useCouiStyle = true;
+  int _couiPlayerGlowIndex = CouiPlayerGlowLevel.high.index;
   late final Future<void> amStylePlayerReady;
   late final Future<void> windowsSettingsReady;
   late final Future<void> backgroundSettingsReady;
@@ -142,6 +146,9 @@ class ThemeProvider extends ChangeNotifier {
   Color? get coverSeedColor => _coverSeedColor;
   bool get useAmStylePlayer => _useAmStylePlayer;
   bool get useCouiStyle => _useCouiStyle;
+  int get couiPlayerGlowIndex => _couiPlayerGlowIndex;
+  CouiPlayerGlowLevel get couiPlayerGlowLevel =>
+      couiGlowFromIndex(_couiPlayerGlowIndex);
   Color? get manualSeedColor => _manualSeedColor;
   bool get useOledBlack => _useOledBlack;
   double get displayScale => _displayScale;
@@ -474,13 +481,33 @@ class ThemeProvider extends ChangeNotifier {
   Future<void> _loadCouiStyle() async {
     final prefs = await SharedPreferences.getInstance();
     _useCouiStyle = prefs.getBool(_couiStyleKey) ?? true;
+    _couiPlayerGlowIndex = (prefs.getInt(_couiPlayerGlowKey) ??
+            CouiPlayerGlowLevel.high.index)
+        .clamp(0, CouiPlayerGlowLevel.values.length - 1)
+        .toInt();
+    kCouiStyleOn.value = _useCouiStyle;
+    kCouiPlayerGlow.value = couiGlowFromIndex(_couiPlayerGlowIndex);
     notifyListeners();
+  }
+
+  /// 切换播放页凝光档位（低 / 中 / 高 / 极致），立即生效并持久化。
+  Future<void> setCouiPlayerGlowIndex(int index) async {
+    final clamped = index
+        .clamp(0, CouiPlayerGlowLevel.values.length - 1)
+        .toInt();
+    if (_couiPlayerGlowIndex == clamped) return;
+    _couiPlayerGlowIndex = clamped;
+    kCouiPlayerGlow.value = couiGlowFromIndex(clamped);
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_couiPlayerGlowKey, clamped);
   }
 
   /// 切换「COUI 凝光主题」；开启时关闭 Apple Music 播放页风格，避免叠加冲突。
   Future<void> setUseCouiStyle(bool enabled) async {
     if (_useCouiStyle == enabled) return;
     _useCouiStyle = enabled;
+    kCouiStyleOn.value = enabled;
     if (enabled && _useAmStylePlayer) {
       _useAmStylePlayer = false;
       final prefs = await SharedPreferences.getInstance();

@@ -16,6 +16,8 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/build_flags.dart';
+import '../../coui/coui_player_glow.dart';
+import '../../coui/coui_player_style.dart';
 import '../../core/fx/waves/wave_reveal.dart';
 import '../../core/platform_capabilities.dart';
 import '../../core/remote/tv_hint_bar.dart';
@@ -2930,6 +2932,17 @@ class _AmStyleFullPlayerState extends State<AmStyleFullPlayer>
                       heightRatio: _spectrumBgHeight,
                       visible: playerProvider.isPlaying,
                     ),
+                  // COUI 凝光（档位 ≥ 高）：暖色 caustic 外光晕 + 封面轮廓反光。
+                  ListenableBuilder(
+                    listenable:
+                        Listenable.merge([kCouiStyleOn, kCouiPlayerGlow]),
+                    builder: (context, _) =>
+                        couiGlowAtLeast(CouiPlayerGlowLevel.high)
+                        ? CouiAmBackdropGlow(
+                            primary: Theme.of(context).colorScheme.primary,
+                          )
+                        : const SizedBox.shrink(),
+                  ),
                 ],
               ),
             ),
@@ -3178,7 +3191,9 @@ class _AmStyleFullPlayerState extends State<AmStyleFullPlayer>
                                   // LRC 行级歌词：禁用间奏点（节奏点）
                                   enableInterludeDots: !_isLineLevelLrcLyric,
                                   doubleTapToJump: lyricDoubleTap,
-                                  accentColor: _lyricAccentColor,
+                                  accentColor: couiGlowAtLeast(CouiPlayerGlowLevel.ultra)
+                                      ? Color.lerp(Theme.of(context).colorScheme.primary, Colors.white, 0.30)!
+                                      : _lyricAccentColor,
                                   // 「背景增透」采样源：背景总层 boundary
                                   backgroundSamplerKey: _bgLayerKey,
                                   // 歌曲 BPM（本地标签/接口，可空）：用于快慢歌辉光阈值
@@ -3596,7 +3611,9 @@ class _AmStyleFullPlayerState extends State<AmStyleFullPlayer>
                                                   doubleTapToJump:
                                                       lyricDoubleTap,
                                                   accentColor:
-                                                      _lyricAccentColor,
+                                                      (couiGlowAtLeast(CouiPlayerGlowLevel.ultra)
+                                                          ? Color.lerp(Theme.of(context).colorScheme.primary, Colors.white, 0.30)!
+                                                          : _lyricAccentColor),
                                                   // 「背景增透」采样源：背景总层 boundary
                                                   backgroundSamplerKey: _bgLayerKey,
                                                   onSeek: _seekToLyric,
@@ -3980,7 +3997,9 @@ class _AmStyleFullPlayerState extends State<AmStyleFullPlayer>
                                                   doubleTapToJump:
                                                       lyricDoubleTap,
                                                   accentColor:
-                                                      _lyricAccentColor,
+                                                      (couiGlowAtLeast(CouiPlayerGlowLevel.ultra)
+                                                          ? Color.lerp(Theme.of(context).colorScheme.primary, Colors.white, 0.30)!
+                                                          : _lyricAccentColor),
                                                   // 「背景增透」采样源：背景总层 boundary
                                                   backgroundSamplerKey: _bgLayerKey,
                                                   onSeek: _seekToLyric,
@@ -4164,22 +4183,38 @@ class _AmStyleFullPlayerState extends State<AmStyleFullPlayer>
                     ),
                   );
                   final listen = listenTogetherTopBarSegment(context);
-                  return TopBarTrailingCapsule(
-                    segments: [
-                      if (!widget.dockMode) ?_qualityTopBarSegment(playerProvider),
-                      ?sleep,
-                      ?listen,
-                    ],
-                    background: style.backgroundColor,
-                    foreground: style.foregroundColor,
-                    // 横屏裸化：不画连体底色。AM 的前景本来就是白（深色蒙版上的
-                    // 裸 chrome 取色），所以只关背景、不换色。
-                    showBackground: !wide,
-                    dotColor: Theme.of(context).colorScheme.error,
-                    collapsible: !wide,
-                    // AM 顶栏是深色蒙版，没格可展开时那颗裸 ⋯ 要显式给白色
-                    moreIconColor: Colors.white,
-                    onMore: () => _showMoreMenu(context),
+                  Widget buildCapsule(bool couiGlass) {
+                    final capsule = TopBarTrailingCapsule(
+                      segments: [
+                        if (!widget.dockMode)
+                          ?_qualityTopBarSegment(playerProvider),
+                        ?sleep,
+                        ?listen,
+                      ],
+                      background: style.backgroundColor,
+                      foreground: style.foregroundColor,
+                      // 横屏裸化：不画连体底色。AM 的前景本来就是白（深色蒙版上的
+                      // 裸 chrome 取色），所以只关背景、不换色。
+                      // COUI 档位 ≥ 中：关掉上游灰底，改由 CouiGlassCapsule 供玻璃底。
+                      showBackground: !wide && !couiGlass,
+                      dotColor: Theme.of(context).colorScheme.error,
+                      collapsible: !wide,
+                      // AM 顶栏是深色蒙版，没格可展开时那颗裸 ⋯ 要显式给白色
+                      moreIconColor: Colors.white,
+                      onMore: () => _showMoreMenu(context),
+                    );
+                    if (!couiGlass) return capsule;
+                    return CouiGlassCapsule(
+                      child: capsule,
+                    );
+                  }
+
+                  return ListenableBuilder(
+                    listenable:
+                        Listenable.merge([kCouiStyleOn, kCouiPlayerGlow]),
+                    builder: (context, _) => buildCapsule(
+                      !wide && couiGlowAtLeast(CouiPlayerGlowLevel.medium),
+                    ),
                   );
                 },
               ),
@@ -5008,18 +5043,26 @@ class _AmStyleFullPlayerState extends State<AmStyleFullPlayer>
     final song = playerProvider.currentSong;
     // 一起听听众端：进度条可拖动，拖动即进入脱离态（本地自由播放），
     // 恢复跟随走房间页中央按钮 / 广场横幅（见 RoomSession.detachBySeek）。
-    return PlayerSeekBar(
+    return ListenableBuilder(
+      listenable: Listenable.merge([kCouiStyleOn, kCouiPlayerGlow]),
+      builder: (context, _) {
+        final bool couiCap = couiGlowAtLeast(CouiPlayerGlowLevel.medium);
+        return PlayerSeekBar(
       position: position,
       duration: duration,
       isPlaying: playerProvider.isPlaying,
       md3Style: false,
+      couiStyle: couiCap,
+      couiPrimary: couiCap ? colorScheme.primary : null,
       // 高频位置上报（~5Hz）只校准内部展示基准，不触发整棵进度条重建
       positionListenable: playerProvider.positionNotifier,
       // Zen 模式下控制 chrome 隐藏：显式告知不可见，停掉自驱动/共享节拍
       visible: !_zenMode,
       speed: playerProvider.speed,
-      activeColor: Colors.white,
-      inactiveColor: Colors.white24,
+      activeColor: couiCap ? colorScheme.primary : Colors.white,
+      inactiveColor: couiCap
+          ? Colors.white.withValues(alpha: 0.16)
+          : Colors.white24,
       labelColor: Colors.white70,
       climaxStart: song?.climaxStart?.toDouble(),
       // 只有车机窄面板把徽章留在时间数字这一行；其余形态统一在顶栏（见 _buildTopBar），
@@ -5046,6 +5089,8 @@ class _AmStyleFullPlayerState extends State<AmStyleFullPlayer>
           playerProvider.resume();
         }
       },
+        );
+      },
     );
   }
 
@@ -5055,6 +5100,7 @@ class _AmStyleFullPlayerState extends State<AmStyleFullPlayer>
   /// （不循环 → 列表循环 → 单曲循环 → 随机），传输行因此从 5 个目标回到 3 个，
   /// 播放键得以放大；模式与收藏落在居中留下的左右空白里，不额外占纵向高度。
   /// 倍速与投屏都在右上角的更多菜单里。
+  /// COUI：监听档位变化后重建主控制行（档位 ≥ 高启用主色细节）。
   Widget _buildMainControls(
     PlayerProvider playerProvider,
     ColorScheme colorScheme, {
@@ -5064,6 +5110,30 @@ class _AmStyleFullPlayerState extends State<AmStyleFullPlayer>
     required AppLoopMode loopMode,
     required bool heartbeatEnabled,
   }) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([kCouiStyleOn, kCouiPlayerGlow]),
+      builder: (context, _) => _buildMainControlsBody(
+        playerProvider,
+        colorScheme,
+        isExpanded: isExpanded,
+        isPlaying: isPlaying,
+        shuffleEnabled: shuffleEnabled,
+        loopMode: loopMode,
+        heartbeatEnabled: heartbeatEnabled,
+      ),
+    );
+  }
+
+  Widget _buildMainControlsBody(
+    PlayerProvider playerProvider,
+    ColorScheme colorScheme, {
+    bool isExpanded = false,
+    required bool isPlaying,
+    required bool shuffleEnabled,
+    required AppLoopMode loopMode,
+    required bool heartbeatEnabled,
+  }) {
+    final bool couiA = couiGlowAtLeast(CouiPlayerGlowLevel.high);
     // Apple Music HIG 风格：大按钮居中，白色图标，圆形白色播放按钮
     final spacing = isExpanded ? 8.0 : 12.0;
     final skipIconSize = isExpanded ? 30.0 : 38.0;
@@ -5105,7 +5175,9 @@ class _AmStyleFullPlayerState extends State<AmStyleFullPlayer>
                   !heartbeatEnabled &&
                   loopMode == AppLoopMode.off)
                   ? Colors.white.withValues(alpha: 0.45)
-                  : Colors.white,
+                  : (couiA
+                      ? Color.lerp(colorScheme.primary, Colors.white, 0.28)!
+                      : Colors.white),
               onTap: () {
                 AppHaptics.tick(HapticCategory.transport);
                 playerProvider.cyclePlayMode();
@@ -5121,6 +5193,7 @@ class _AmStyleFullPlayerState extends State<AmStyleFullPlayer>
           playIconSize: playIconSize,
           spacing: spacing,
           strokeWidth: skipStrokeWidth,
+          couiPrimary: couiA ? colorScheme.primary : null,
           onPrevious: () {
             AppHaptics.click(HapticCategory.transport);
             playerProvider.previous();
@@ -5147,7 +5220,9 @@ class _AmStyleFullPlayerState extends State<AmStyleFullPlayer>
                     debugLabel: 'tv/favorite',
                     icon: isFavorited ? Icons.favorite : Icons.favorite_border,
                     // 收藏激活时用红色强调（与 MD 风格一致）
-                    color: isFavorited ? Colors.redAccent : Colors.white,
+                    color: isFavorited
+                        ? (couiA ? colorScheme.primary : Colors.redAccent)
+                        : Colors.white,
                     onTap: () {
                       if (isFavorited) {
                         AppHaptics.click(HapticCategory.transport);
@@ -5247,35 +5322,55 @@ class _AmStyleFullPlayerState extends State<AmStyleFullPlayer>
     if (kTvBuild) return _buildRemoteTabBar();
     final song = context.read<PlayerProvider>().currentSong;
     final isOnline = song is Song && song.isOnline;
-    return PlayerTabStrip(
-      controller: _tabController,
-      activeColor: Colors.white,
-      // 0.62 而不是 0.45：AM 版背景是封面模糊/流光壁纸，0.45 的白点在中亮背景
-      // 上基本看不见，未选中态会整片消失（只剩一颗大白点）。
-      inactiveColor: Colors.white.withValues(alpha: 0.62),
-      variant: variant,
-      instantDesktopTap: isWindowsDesktop,
-      onSegmentWidth: (w) => _tabDragBtnW = w,
-      onDragStart: _onTabDragStart,
-      onDragUpdate: _onTabDragUpdate,
-      onDragEnd: _onTabDragEnd,
-      items: buildPlayerTabItems(
-        hasCover: _tabLayout.hasCover,
-        hasControls: _tabLayout.hasControls,
-        hasComments: _tabLayout.hasComments,
-        desktopLyricEnabled: DesktopLyricService.instance.enabled,
-        coverOnLongPress:
-            song != null &&
-                    isOnline &&
-                    AmStyleFullPlayer.coverLongPressCallback != null
-            ? () {
-                AppHaptics.lightImpact(HapticCategory.navigation);
-                AmStyleFullPlayer.coverLongPressCallback!(context, song);
-              }
-            : null,
-        lyricsOnLongPress: _toggleDesktopLyric,
-        commentsOnLongPress: () => _openComposeSheet(),
-      ),
+    final items = buildPlayerTabItems(
+      hasCover: _tabLayout.hasCover,
+      hasControls: _tabLayout.hasControls,
+      hasComments: _tabLayout.hasComments,
+      desktopLyricEnabled: DesktopLyricService.instance.enabled,
+      coverOnLongPress:
+          song != null &&
+                  isOnline &&
+                  AmStyleFullPlayer.coverLongPressCallback != null
+          ? () {
+              AppHaptics.lightImpact(HapticCategory.navigation);
+              AmStyleFullPlayer.coverLongPressCallback!(context, song);
+            }
+          : null,
+      lyricsOnLongPress: _toggleDesktopLyric,
+      commentsOnLongPress: () => _openComposeSheet(),
+    );
+    return ListenableBuilder(
+      listenable: Listenable.merge([kCouiStyleOn, kCouiPlayerGlow]),
+      builder: (context, _) {
+        // 底部 icon 形态才换成 COUI 玻璃胶囊底栏；顶栏圆点形态保持上游原样。
+        if (variant == PlayerTabStripVariant.icons &&
+            couiGlowAtLeast(CouiPlayerGlowLevel.medium)) {
+          return CouiPlayerTabStrip(
+            controller: _tabController,
+            items: items,
+            primary: Theme.of(context).colorScheme.primary,
+            instantDesktopTap: isWindowsDesktop,
+            onSegmentWidth: (w) => _tabDragBtnW = w,
+            onDragStart: _onTabDragStart,
+            onDragUpdate: _onTabDragUpdate,
+            onDragEnd: _onTabDragEnd,
+          );
+        }
+        return PlayerTabStrip(
+          controller: _tabController,
+          activeColor: Colors.white,
+          // 0.62 而不是 0.45：AM 版背景是封面模糊/流光壁纸，0.45 的白点在中亮背景
+          // 上基本看不见，未选中态会整片消失（只剩一颗大白点）。
+          inactiveColor: Colors.white.withValues(alpha: 0.62),
+          variant: variant,
+          instantDesktopTap: isWindowsDesktop,
+          onSegmentWidth: (w) => _tabDragBtnW = w,
+          onDragStart: _onTabDragStart,
+          onDragUpdate: _onTabDragUpdate,
+          onDragEnd: _onTabDragEnd,
+          items: items,
+        );
+      },
     );
   }
 

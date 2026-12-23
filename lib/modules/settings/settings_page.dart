@@ -132,6 +132,7 @@ import '../update/windows_update_dialog.dart';
 import '../update/windows_update_service.dart';
 import '../../coui/account_backup_page.dart';
 import '../../coui/coui_components.dart';
+import '../../coui/coui_player_glow.dart';
 import '../../coui/update_page.dart';
 
 /// CI compile-time version injection via --dart-define=APP_VERSION=X
@@ -264,6 +265,8 @@ class _SettingsPageState extends State<SettingsPage>
   bool _useAmStylePlayer = false;
   // COUI 凝光主题开关（本 fork 新增，默认开启）
   bool _useCouiStyle = true;
+  // COUI 播放页凝光档位（0 低 / 1 中 / 2 高 / 3 极致）
+  int _couiPlayerGlowIndex = CouiPlayerGlowLevel.high.index;
   bool _useGaussianBlur = true;
   bool _useArtistPhotoBackground = false;
   int _artistPhotoInterval = 15;
@@ -863,12 +866,55 @@ class _SettingsPageState extends State<SettingsPage>
   // 松手才保存的滑块须保留本地预览；仅在 Provider 真正改变时接收外部值。
   ({double background, double player, double shadow})? _windowsSliderSnapshot;
 
+  /// 播放页凝光档位选择：低 = 现在，中 = BDE，高 = ABCDE，极致 = ABCDEF。
+  void _showCouiGlowSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  '播放页凝光档位',
+                  style: Theme.of(sheetContext).textTheme.titleMedium,
+                ),
+              ),
+            ),
+            for (int i = 0; i < CouiPlayerGlowLevel.values.length; i++)
+              ListTile(
+                leading: Icon(
+                  i == _couiPlayerGlowIndex
+                      ? Icons.radio_button_checked_rounded
+                      : Icons.radio_button_off_rounded,
+                ),
+                title: Text(kCouiPlayerGlowNames[i]),
+                subtitle: Text(kCouiPlayerGlowHints[i]),
+                selected: i == _couiPlayerGlowIndex,
+                onTap: () {
+                  setState(() => _couiPlayerGlowIndex = i);
+                  context.read<ThemeProvider>().setCouiPlayerGlowIndex(i);
+                  Navigator.of(sheetContext).pop();
+                },
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
   // Windows 控件与实际渲染读取同一个 Provider，不能显示旧的异步快照。
   void _syncWindowsThemeSettings(ThemeProvider theme) {
     _useDynamicColor = theme.useDynamicColor;
     _useCoverSeedColor = theme.useCoverSeedColor;
     _useAmStylePlayer = theme.useAmStylePlayer;
     _useCouiStyle = theme.useCouiStyle;
+    _couiPlayerGlowIndex = theme.couiPlayerGlowIndex;
     _lyricDoubleTapToJump = theme.lyricDoubleTapToJump;
     _useArtistPhotoBackground = theme.useArtistPhotoBackground;
     _artistPhotoInterval = theme.artistPhotoInterval;
@@ -1145,6 +1191,7 @@ class _SettingsPageState extends State<SettingsPage>
       _useCoverSeedColor = useCoverSeedColor;
       _useAmStylePlayer = useAmStylePlayer;
       _useCouiStyle = context.read<ThemeProvider>().useCouiStyle;
+      _couiPlayerGlowIndex = context.read<ThemeProvider>().couiPlayerGlowIndex;
       _lyricDoubleTapToJump = lyricDoubleTapToJump;
       _useArtistPhotoBackground = useArtistPhotoBackground;
       _artistPhotoInterval = artistPhotoInterval;
@@ -4068,6 +4115,18 @@ class _SettingsPageState extends State<SettingsPage>
                 context.read<ThemeProvider>().setUseCouiStyle(v);
                 if (v) applyLiquidGlassEnabled(false, _settingsRepository);
               },
+            ),
+            // 播放页凝光档位：低（现在）/ 中（BDE）/ 高（ABCDE）/ 极致（ABCDEF）。
+            // search: 播放页 凝光 档位 精细 低 中 高 极致 歌词 进度条
+            ListTile(
+              leading: const Icon(Icons.auto_awesome_rounded),
+              title: const Text('播放页凝光档位'),
+              subtitle: Text(
+                '${kCouiPlayerGlowNames[_couiPlayerGlowIndex]}档 · '
+                '${kCouiPlayerGlowHints[_couiPlayerGlowIndex]}',
+              ),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: _showCouiGlowSheet,
             ),
             // 壁纸取色：上游「使用系统主题色」的便捷入口 —— 发现 / 收藏 /
             // LaunchPad / 我的等所有页面都吃同一个 ThemeData colorScheme，

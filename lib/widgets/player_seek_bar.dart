@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' as ui show Gradient;
+import 'dart:ui' as ui;
 import 'dart:ui' show FontFeature, lerpDouble;
 
 import 'package:dpad/dpad.dart';
@@ -92,6 +92,8 @@ class PlayerSeekBar extends StatefulWidget {
     this.onDisabledTap,
     this.onSeekStart,
     this.onSeekEnd,
+    this.couiStyle = false,
+    this.couiPrimary,
   });
 
   final Duration position;
@@ -105,6 +107,12 @@ class PlayerSeekBar extends StatefulWidget {
 
   /// 时间数字颜色
   final Color labelColor;
+
+  /// COUI 凝光档位 ≥ 中：进度条画成圆角主色渐变胶囊 + 光晕圆点。
+  final bool couiStyle;
+
+  /// COUI 主色（通常取 colorScheme.primary），[couiStyle] 为真时使用。
+  final Color? couiPrimary;
 
   /// 是否正在播放（决定已播放段是否上色、以及自驱动 ticker 是否推进）
   final bool isPlaying;
@@ -886,6 +894,8 @@ class _PlayerSeekBarState extends State<PlayerSeekBar>
                               tickMarks: widget.tickMarks,
                               durationMs: totalMs.toDouble(),
                               tickColor: widget.labelColor,
+                              couiStyle: widget.couiStyle,
+                              couiPrimary: widget.couiPrimary,
                             ),
                           ),
                         ),
@@ -1038,6 +1048,8 @@ class _SeekBarPainter extends CustomPainter {
     required this.tickMarks,
     required this.durationMs,
     required this.tickColor,
+    this.couiStyle = false,
+    this.couiPrimary,
   });
 
   final double fraction;
@@ -1064,6 +1076,10 @@ class _SeekBarPainter extends CustomPainter {
 
   /// 刻线基色（取时间标注同色，保证非文字 UI 也过 3:1）
   final Color tickColor;
+
+  /// COUI 凝光胶囊进度条（档位 ≥ 中）
+  final bool couiStyle;
+  final Color? couiPrimary;
 
 
   /// 常态轨道高度：进度条是整个底部区里最细的元素。
@@ -1095,8 +1111,99 @@ class _SeekBarPainter extends CustomPainter {
   /// 波形末端/高潮「带→波」过渡的收拢窗口（px）
   static const double _taperLength = 14;
 
+  /// COUI 凝光胶囊：已播段主色渐变 + 外发光，拖动时圆点放大并带光晕。
+  void _paintCoui(Canvas canvas, Size size) {
+    final w = size.width;
+    if (w <= 0) return;
+    final primary = couiPrimary ?? const Color(0xFF5B8CFF);
+    final cy = size.height / 2 + 2;
+    final trackH = lerpDouble(6, 10, expandT)!;
+    final r = trackH / 2;
+    final activeEnd = math.max((w * fraction).clamp(0.0, w), trackH);
+    final rrTrack = RRect.fromLTRBR(0, cy - r, w, cy + r, Radius.circular(r));
+
+    // 轨道底：半透明白 + 极轻内阴影感
+    canvas.drawRRect(
+      rrTrack,
+      Paint()..color = inactiveColor.withValues(alpha: 0.28),
+    );
+
+    final rrActive = RRect.fromLTRBR(
+        0, cy - r, activeEnd, cy + r, Radius.circular(r));
+    final light = Color.lerp(primary, Colors.white, 0.55)!;
+    final deep = Color.lerp(primary, Colors.black, 0.14)!;
+    final activePaint = Paint()
+      ..shader = ui.Gradient.linear(
+        Offset(0, cy - r),
+        Offset(activeEnd, cy + r),
+        [Color.lerp(primary, Colors.white, 0.62)!, primary, deep],
+        const [0.0, 0.5, 1.0],
+      );
+    // 外发光（已播段）：柔和主色光晕，拖动态更亮
+    canvas.save();
+    canvas.drawRRect(
+      rrActive,
+      Paint()
+        ..color = primary.withValues(alpha: 0.42 + 0.18 * expandT)
+        ..maskFilter = ui.MaskFilter.blur(ui.BlurStyle.normal, 7 + 3 * expandT),
+    );
+    canvas.restore();
+    // 已播段填充
+    canvas.drawRRect(rrActive, activePaint);
+    // 顶部高光（一条细亮线）
+    canvas.save();
+    canvas.clipRRect(rrActive);
+    canvas.drawRect(
+      Rect.fromLTRB(0, cy - r, activeEnd, cy - r + 1.4),
+      Paint()..color = Colors.white.withValues(alpha: 0.30),
+    );
+    canvas.restore();
+
+    // 圆点：常态 5.5dp，拖动/按下放大到 8dp；白芯 + 主色光晕
+    final thumbR = lerpDouble(5.5, 8.0, expandT)!;
+    final tx = activeEnd.clamp(thumbR, w - thumbR);
+    canvas.drawCircle(
+      Offset(tx, cy),
+      thumbR + 4.5,
+      Paint()
+        ..color = primary.withValues(alpha: 0.55)
+        ..maskFilter = ui.MaskFilter.blur(ui.BlurStyle.normal, 8),
+    );
+    canvas.drawCircle(
+      Offset(tx, cy),
+      thumbR,
+      Paint()
+        ..shader = ui.Gradient.radial(
+          Offset(tx - thumbR * 0.3, cy - thumbR * 0.3),
+          thumbR * 1.7,
+          [Colors.white, light, primary],
+          const [0.0, 0.55, 1.0],
+        ),
+    );
+    canvas.drawCircle(
+      Offset(tx, cy),
+      thumbR,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2
+        ..color = Colors.white.withValues(alpha: 0.55),
+    );
+    canvas.drawCircle(
+      Offset(tx, cy),
+      thumbR + 2.2,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2
+        ..color = Colors.white.withValues(alpha: 0.20 + 0.2 * expandT),
+    );
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
+    if (couiStyle) {
+      _paintCoui(canvas, size);
+      return;
+    }
     final w = size.width;
     if (w <= 0) return;
     final cy = size.height / 2 + 2;
