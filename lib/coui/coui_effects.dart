@@ -1,1 +1,258 @@
-aW1wb3J0ICdkYXJ0OnVpJyBhcyB1aTsKCmltcG9ydCAncGFja2FnZTpmbHV0dGVyL21hdGVyaWFsLmRhcnQnOwppbXBvcnQgJ3BhY2thZ2U6Zmx1dHRlci9yZW5kZXJpbmcuZGFydCc7CgppbXBvcnQgJ2NvdWlfdGhlbWUuZGFydCc7CgovLy8gQ09VSSDlh53lhYkgUDAg5pWI5p6c5bGC77ya5Z2H5YyA5qih57OKICsg5Lik5bGC5p2Q6LSo5re36ImyICsg55m95YWJ6L2u5buTICsg6Lef5omL5YWJ44CCCi8vLwovLy8g5Y+q5L6d6LWWIEZsdXR0ZXIg5YWs5byAIEFQSe+8jEFuZHJvaWQgLyBXaW5kb3dzIOihjOS4uuS4gOiHtO+8mwovLy8g5LiN6YeH5qC35b2T5YmN6IqC54K577yI6LCD55So5pa56ZyA5oqKIFtjaGlsZF0g5pS+5Zyo54us56uL6IOM5pmv5bGC5LmL5LiK77yJ44CCCmNsYXNzIENvdWlHbGFzc0NvbnRhaW5lciBleHRlbmRzIFN0YXRlbGVzc1dpZGdldCB7CiAgY29uc3QgQ291aUdsYXNzQ29udGFpbmVyKHsKICAgIHN1cGVyLmtleSwKICAgIHJlcXVpcmVkIHRoaXMuY2hpbGQsCiAgICB0aGlzLmJsdXJTaWdtYSwKICAgIHRoaXMucmFkaXVzLAogICAgdGhpcy5jb250b3VyQWxwaGEsCiAgICB0aGlzLnNwb3RsaWdodEVuYWJsZWQsCiAgICB0aGlzLm1hdGVyaWFsTWl4LAogICAgdGhpcy5tYXRlcmlhbEJsZW5kLAogICAgdGhpcy5wYWRkaW5nLAogICAgdGhpcy5tYXJnaW4sCiAgICB0aGlzLm9uVGFwLAogIH0pOwoKICBmaW5hbCBXaWRnZXQgY2hpbGQ7CiAgZmluYWwgZG91YmxlPyBibHVyU2lnbWE7CiAgZmluYWwgZG91YmxlPyByYWRpdXM7CiAgZmluYWwgZG91YmxlPyBjb250b3VyQWxwaGE7CiAgZmluYWwgYm9vbD8gc3BvdGxpZ2h0RW5hYmxlZDsKICBmaW5hbCBDb2xvcj8gbWF0ZXJpYWxNaXg7CiAgZmluYWwgQ29sb3I/IG1hdGVyaWFsQmxlbmQ7CiAgZmluYWwgRWRnZUluc2V0c0dlb21ldHJ5PyBwYWRkaW5nOwogIGZpbmFsIEVkZ2VJbnNldHNHZW9tZXRyeT8gbWFyZ2luOwogIGZpbmFsIFZvaWRDYWxsYmFjaz8gb25UYXA7CgogIEBvdmVycmlkZQogIFdpZGdldCBidWlsZChCdWlsZENvbnRleHQgY29udGV4dCkgewogICAgZmluYWwgZXh0ID0gQ291aVRoZW1lRXh0ZW5zaW9uLm9mKGNvbnRleHQpOwogICAgaWYgKCFleHQuZW5hYmxlZCkgewogICAgICByZXR1cm4gQ29udGFpbmVyKG1hcmdpbjogbWFyZ2luLCBwYWRkaW5nOiBwYWRkaW5nLCBjaGlsZDogY2hpbGQpOwogICAgfQogICAgZmluYWwgc2NoZW1lID0gVGhlbWUub2YoY29udGV4dCkuY29sb3JTY2hlbWU7CiAgICBmaW5hbCBzaWdtYSA9IGJsdXJTaWdtYSA/PyBleHQuYmx1clNpZ21hOwogICAgZmluYWwgciA9IHJhZGl1cyA/PyBleHQuY29ybmVyUmFkaXVzOwogICAgZmluYWwgY29udG91ciA9IGNvbnRvdXJBbHBoYSA/PyBleHQuY29udG91ckFscGhhOwogICAgZmluYWwgbWl4ID0gbWF0ZXJpYWxNaXggPz8gc2NoZW1lLnByaW1hcnkud2l0aFZhbHVlcyhhbHBoYTogZXh0Lm1hdGVyaWFsTWl4QWxwaGEpOwogICAgZmluYWwgYmxlbmQgPSBtYXRlcmlhbEJsZW5kID8/IHNjaGVtZS5zZWNvbmRhcnkud2l0aFZhbHVlcyhhbHBoYTogZXh0Lm1hdGVyaWFsQmxlbmRBbHBoYSk7CgogICAgV2lkZ2V0IGNvbnRlbnQgPSBDbGlwUlJlY3QoCiAgICAgIGJvcmRlclJhZGl1czogQm9yZGVyUmFkaXVzLmNpcmN1bGFyKHIpLAogICAgICBjaGlsZDogQmFja2Ryb3BGaWx0ZXIoCiAgICAgICAgZmlsdGVyOiB1aS5JbWFnZUZpbHRlci5ibHVyKHNpZ21hWDogc2lnbWEsIHNpZ21hWTogc2lnbWEpLAogICAgICAgIGNoaWxkOiBEZWNvcmF0ZWRCb3goCiAgICAgICAgICBkZWNvcmF0aW9uOiBCb3hEZWNvcmF0aW9uKAogICAgICAgICAgICBjb2xvcjogQ29sb3IuYWxwaGFCbGVuZChibGVuZCwgbWl4KSwKICAgICAgICAgICAgYm9yZGVyUmFkaXVzOiBCb3JkZXJSYWRpdXMuY2lyY3VsYXIociksCiAgICAgICAgICApLAogICAgICAgICAgY2hpbGQ6IGNoaWxkLAogICAgICAgICksCiAgICAgICksCiAgICApOwoKICAgIGNvbnRlbnQgPSBDdXN0b21QYWludCgKICAgICAgcGFpbnRlcjogX0NvdWlDb250b3VyUGFpbnRlcihyYWRpdXM6IHIsIGFscGhhOiBjb250b3VyKSwKICAgICAgY2hpbGQ6IGNvbnRlbnQsCiAgICApOwoKICAgIGlmICgoc3BvdGxpZ2h0RW5hYmxlZCA/PyBleHQuc3BvdGxpZ2h0RW5hYmxlZCkgJiYgb25UYXAgIT0gbnVsbCkgewogICAgICBjb250ZW50ID0gQ291aVNwb3RsaWdodCgKICAgICAgICByYWRpdXM6IHIsCiAgICAgICAgZW5hYmxlZDogdHJ1ZSwKICAgICAgICBjaGlsZDogY29udGVudCwKICAgICAgKTsKICAgIH0KCiAgICBpZiAocGFkZGluZyAhPSBudWxsKSBjb250ZW50ID0gUGFkZGluZyhwYWRkaW5nOiBwYWRkaW5nISwgY2hpbGQ6IGNvbnRlbnQpOwogICAgaWYgKG1hcmdpbiAhPSBudWxsKSBjb250ZW50ID0gUGFkZGluZyhwYWRkaW5nOiBtYXJnaW4hLCBjaGlsZDogY29udGVudCk7CiAgICBpZiAob25UYXAgIT0gbnVsbCkgewogICAgICBjb250ZW50ID0gSW5rV2VsbCgKICAgICAgICBvblRhcDogb25UYXAsCiAgICAgICAgYm9yZGVyUmFkaXVzOiBCb3JkZXJSYWRpdXMuY2lyY3VsYXIociksCiAgICAgICAgc3BsYXNoRmFjdG9yeTogTm9TcGxhc2guc3BsYXNoRmFjdG9yeSwKICAgICAgICBoaWdobGlnaHRDb2xvcjogQ29sb3JzLndoaXRlLndpdGhWYWx1ZXMoYWxwaGE6IDAuMDgpLAogICAgICAgIGhvdmVyQ29sb3I6IENvbG9ycy53aGl0ZS53aXRoVmFsdWVzKGFscGhhOiAwLjA1KSwKICAgICAgICBjaGlsZDogY29udGVudCwKICAgICAgKTsKICAgIH0KICAgIHJldHVybiBjb250ZW50OwogIH0KfQoKY2xhc3MgX0NvdWlDb250b3VyUGFpbnRlciBleHRlbmRzIEN1c3RvbVBhaW50ZXIgewogIGNvbnN0IF9Db3VpQ29udG91clBhaW50ZXIoe3JlcXVpcmVkIHRoaXMucmFkaXVzLCByZXF1aXJlZCB0aGlzLmFscGhhfSk7CgogIGZpbmFsIGRvdWJsZSByYWRpdXM7CiAgZmluYWwgZG91YmxlIGFscGhhOwoKICBAb3ZlcnJpZGUKICB2b2lkIHBhaW50KENhbnZhcyBjYW52YXMsIFNpemUgc2l6ZSkgewogICAgaWYgKGFscGhhIDw9IDApIHJldHVybjsKICAgIGZpbmFsIHJlY3QgPSBPZmZzZXQuemVybyAmIHNpemU7CiAgICBmaW5hbCByID0gcmFkaXVzLmNsYW1wKDAuMCwgc2l6ZS5zaG9ydGVzdFNpZGUgLyAyKTsKICAgIGZpbmFsIHBhdGggPSBQYXRoKCkuLmFkZFJSZWN0KFJSZWN0LmZyb21SZWN0QW5kUmFkaXVzKHJlY3QsIFJhZGl1cy5jaXJjdWxhcihyKSkpOwogICAgY2FudmFzLnNhdmUoKTsKICAgIGNhbnZhcy5jbGlwUGF0aChwYXRoKTsKICAgIC8vIOeZveWFiei9ruW7k+WGheaZle+8muS4iuayv+S6ruOAgeS4i+ayv+W+ruS6ru+8jOi/keS8vCBDT1VJIENvdWlDb250b3VyCiAgICBjYW52YXMuZHJhd1BhdGgoCiAgICAgIHBhdGgsCiAgICAgIFBhaW50KCkKICAgICAgICAuLnN0eWxlID0gUGFpbnRpbmdTdHlsZS5zdHJva2UKICAgICAgICAuLnN0cm9rZVdpZHRoID0gMi4yCiAgICAgICAgLi5jb2xvciA9IENvbG9ycy53aGl0ZS53aXRoVmFsdWVzKGFscGhhOiBhbHBoYSksCiAgICApOwogICAgY2FudmFzLmRyYXdSZWN0KAogICAgICByZWN0LAogICAgICBQYWludCgpCiAgICAgICAgLi5zaGFkZXIgPSB1aS5MaW5lYXJHcmFkaWVudCgKICAgICAgICAgIGNvbG9yczogWwogICAgICAgICAgICBDb2xvcnMud2hpdGUud2l0aFZhbHVlcyhhbHBoYTogYWxwaGEgKiAwLjIyKSwKICAgICAgICAgICAgQ29sb3JzLnRyYW5zcGFyZW50LAogICAgICAgICAgICBDb2xvcnMudHJhbnNwYXJlbnQsCiAgICAgICAgICAgIENvbG9ycy53aGl0ZS53aXRoVmFsdWVzKGFscGhhOiBhbHBoYSAqIDAuMTApLAogICAgICAgICAgXSwKICAgICAgICAgIHN0b3BzOiBjb25zdCBbMC4wLCAwLjMsIDAuNzUsIDEuMF0sCiAgICAgICAgICBiZWdpbjogQWxpZ25tZW50LnRvcENlbnRlciwKICAgICAgICAgIGVuZDogQWxpZ25tZW50LmJvdHRvbUNlbnRlciwKICAgICAgICApLmNyZWF0ZVNoYWRlcihyZWN0KSwKICAgICk7CiAgICBjYW52YXMucmVzdG9yZSgpOwogIH0KCiAgQG92ZXJyaWRlCiAgYm9vbCBzaG91bGRSZXBhaW50KGNvdmFyaWFudCBfQ291aUNvbnRvdXJQYWludGVyIG9sZERlbGVnYXRlKSA9PgogICAgICBvbGREZWxlZ2F0ZS5yYWRpdXMgIT0gcmFkaXVzIHx8IG9sZERlbGVnYXRlLmFscGhhICE9IGFscGhhOwp9CgovLy8g6Lef5omL5YWJ77yI6L+R5Ly8IENPVUkgcmVtZW1iZXJDb3VpU3BvdGxpZ2h077yJ77ya6Kem54K55aSE5p+U5YWJ77yM5oqs5omL5ZCO6KGw5YeP44CCCmNsYXNzIENvdWlTcG90bGlnaHQgZXh0ZW5kcyBTdGF0ZWZ1bFdpZGdldCB7CiAgY29uc3QgQ291aVNwb3RsaWdodCh7CiAgICBzdXBlci5rZXksCiAgICByZXF1aXJlZCB0aGlzLmNoaWxkLAogICAgdGhpcy5lbmFibGVkID0gdHJ1ZSwKICAgIHRoaXMucmFkaXVzID0gMjAsCiAgICB0aGlzLmludGVuc2l0eSA9IDAuMTYsCiAgfSk7CgogIGZpbmFsIFdpZGdldCBjaGlsZDsKICBmaW5hbCBib29sIGVuYWJsZWQ7CiAgZmluYWwgZG91YmxlIHJhZGl1czsKICBmaW5hbCBkb3VibGUgaW50ZW5zaXR5OwoKICBAb3ZlcnJpZGUKICBTdGF0ZTxDb3VpU3BvdGxpZ2h0PiBjcmVhdGVTdGF0ZSgpID0+IF9Db3VpU3BvdGxpZ2h0U3RhdGUoKTsKfQoKY2xhc3MgX0NvdWlTcG90bGlnaHRTdGF0ZSBleHRlbmRzIFN0YXRlPENvdWlTcG90bGlnaHQ+CiAgICB3aXRoIFNpbmdsZVRpY2tlclByb3ZpZGVyU3RhdGVNaXhpbiB7CiAgbGF0ZSBmaW5hbCBBbmltYXRpb25Db250cm9sbGVyIF9jb250cm9sbGVyOwogIE9mZnNldD8gX2xvY2FsOwoKICBAb3ZlcnJpZGUKICB2b2lkIGluaXRTdGF0ZSgpIHsKICAgIHN1cGVyLmluaXRTdGF0ZSgpOwogICAgX2NvbnRyb2xsZXIgPSBBbmltYXRpb25Db250cm9sbGVyKAogICAgICB2c3luYzogdGhpcywKICAgICAgZHVyYXRpb246IGNvbnN0IER1cmF0aW9uKG1pbGxpc2Vjb25kczogMjYwKSwKICAgICk7CiAgfQoKICBAb3ZlcnJpZGUKICB2b2lkIGRpc3Bvc2UoKSB7CiAgICBfY29udHJvbGxlci5kaXNwb3NlKCk7CiAgICBzdXBlci5kaXNwb3NlKCk7CiAgfQoKICB2b2lkIF91cGRhdGUoT2Zmc2V0PyBwb3MpIHsKICAgIGlmICghd2lkZ2V0LmVuYWJsZWQpIHJldHVybjsKICAgIHNldFN0YXRlKCgpID0+IF9sb2NhbCA9IHBvcyk7CiAgICBpZiAocG9zICE9IG51bGwpIHsKICAgICAgX2NvbnRyb2xsZXIuZm9yd2FyZCgpOwogICAgfSBlbHNlIHsKICAgICAgX2NvbnRyb2xsZXIucmV2ZXJzZSgpOwogICAgfQogIH0KCiAgQG92ZXJyaWRlCiAgV2lkZ2V0IGJ1aWxkKEJ1aWxkQ29udGV4dCBjb250ZXh0KSB7CiAgICBpZiAoIXdpZGdldC5lbmFibGVkKSByZXR1cm4gd2lkZ2V0LmNoaWxkOwogICAgcmV0dXJuIExpc3RlbmVyKAogICAgICBvblBvaW50ZXJEb3duOiAoZSkgPT4gX3VwZGF0ZShlLmxvY2FsUG9zaXRpb24pLAogICAgICBvblBvaW50ZXJNb3ZlOiAoZSkgPT4gX3VwZGF0ZShlLmxvY2FsUG9zaXRpb24pLAogICAgICBvblBvaW50ZXJVcDogKF8pID0+IF91cGRhdGUobnVsbCksCiAgICAgIG9uUG9pbnRlckNhbmNlbDogKF8pID0+IF91cGRhdGUobnVsbCksCiAgICAgIGNoaWxkOiBBbmltYXRlZEJ1aWxkZXIoCiAgICAgICAgYW5pbWF0aW9uOiBfY29udHJvbGxlciwKICAgICAgICBidWlsZGVyOiAoY29udGV4dCwgY2hpbGQpIHsKICAgICAgICAgIGZpbmFsIHBvcyA9IF9sb2NhbDsKICAgICAgICAgIGZpbmFsIGFscGhhID0gd2lkZ2V0LmludGVuc2l0eSAqIF9jb250cm9sbGVyLnZhbHVlOwogICAgICAgICAgcmV0dXJuIEN1c3RvbVBhaW50KAogICAgICAgICAgICBmb3JlZ3JvdW5kUGFpbnRlcjogKHBvcyA9PSBudWxsIHx8IGFscGhhIDw9IDAuMDAxKQogICAgICAgICAgICAgICAgPyBudWxsCiAgICAgICAgICAgICAgICA6IF9Db3VpU3BvdGxpZ2h0UGFpbnRlcigKICAgICAgICAgICAgICAgICAgICBjZW50ZXI6IHBvcywKICAgICAgICAgICAgICAgICAgICByYWRpdXM6IHdpZGdldC5yYWRpdXMsCiAgICAgICAgICAgICAgICAgICAgYWxwaGE6IGFscGhhLAogICAgICAgICAgICAgICAgICApLAogICAgICAgICAgICBjaGlsZDogY2hpbGQsCiAgICAgICAgICApOwogICAgICAgIH0sCiAgICAgICAgY2hpbGQ6IHdpZGdldC5jaGlsZCwKICAgICAgKSwKICAgICk7CiAgfQp9CgpjbGFzcyBfQ291aVNwb3RsaWdodFBhaW50ZXIgZXh0ZW5kcyBDdXN0b21QYWludGVyIHsKICBjb25zdCBfQ291aVNwb3RsaWdodFBhaW50ZXIoewogICAgcmVxdWlyZWQgdGhpcy5jZW50ZXIsCiAgICByZXF1aXJlZCB0aGlzLnJhZGl1cywKICAgIHJlcXVpcmVkIHRoaXMuYWxwaGEsCiAgfSk7CgogIGZpbmFsIE9mZnNldCBjZW50ZXI7CiAgZmluYWwgZG91YmxlIHJhZGl1czsKICBmaW5hbCBkb3VibGUgYWxwaGE7CgogIEBvdmVycmlkZQogIHZvaWQgcGFpbnQoQ2FudmFzIGNhbnZhcywgU2l6ZSBzaXplKSB7CiAgICBmaW5hbCByZWN0ID0gT2Zmc2V0Lnplcm8gJiBzaXplOwogICAgZmluYWwgciA9IHJhZGl1cy5jbGFtcCgwLjAsIHNpemUuc2hvcnRlc3RTaWRlIC8gMik7CiAgICBmaW5hbCBwYXRoID0gUGF0aCgpLi5hZGRSUmVjdChSUmVjdC5mcm9tUmVjdEFuZFJhZGl1cyhyZWN0LCBSYWRpdXMuY2lyY3VsYXIocikpKTsKICAgIGNhbnZhcy5zYXZlKCk7CiAgICBjYW52YXMuY2xpcFBhdGgocGF0aCk7CiAgICBmaW5hbCBzcG90UmFkaXVzID0gKHNpemUuc2hvcnRlc3RTaWRlICogMC41NSkuY2xhbXAoNjAuMCwgMjIwLjApOwogICAgY2FudmFzLmRyYXdDaXJjbGUoCiAgICAgIGNlbnRlciwKICAgICAgc3BvdFJhZGl1cywKICAgICAgUGFpbnQoKQogICAgICAgIC4uYmxlbmRNb2RlID0gQmxlbmRNb2RlLnNvZnRMaWdodAogICAgICAgIC4uc2hhZGVyID0gdWkuUmFkaWFsR3JhZGllbnQoCiAgICAgICAgICBjb2xvcnM6IFsKICAgICAgICAgICAgQ29sb3JzLndoaXRlLndpdGhWYWx1ZXMoYWxwaGE6IGFscGhhKSwKICAgICAgICAgICAgQ29sb3JzLndoaXRlLndpdGhWYWx1ZXMoYWxwaGE6IGFscGhhICogMC4zNSksCiAgICAgICAgICAgIENvbG9ycy50cmFuc3BhcmVudCwKICAgICAgICAgIF0sCiAgICAgICAgKS5jcmVhdGVTaGFkZXIoUmVjdC5mcm9tQ2lyY2xlKGNlbnRlcjogY2VudGVyLCByYWRpdXM6IHNwb3RSYWRpdXMpKSwKICAgICk7CiAgICBjYW52YXMucmVzdG9yZSgpOwogIH0KCiAgQG92ZXJyaWRlCiAgYm9vbCBzaG91bGRSZXBhaW50KGNvdmFyaWFudCBfQ291aVNwb3RsaWdodFBhaW50ZXIgb2xkRGVsZWdhdGUpID0+CiAgICAgIG9sZERlbGVnYXRlLmNlbnRlciAhPSBjZW50ZXIgfHwKICAgICAgb2xkRGVsZWdhdGUuYWxwaGEgIT0gYWxwaGEgfHwKICAgICAgb2xkRGVsZWdhdGUucmFkaXVzICE9IHJhZGl1czsKfQo=
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+
+import 'coui_theme.dart';
+
+/// COUI 凝光 P0 效果层：均匀模糊 + 两层材质混色 + 白光轮廓 + 跟手光。
+///
+/// 只依赖 Flutter 公开 API，Android / Windows 行为一致；
+/// 不采样当前节点（调用方需把 [child] 放在独立背景层之上）。
+class CouiGlassContainer extends StatelessWidget {
+  const CouiGlassContainer({
+    super.key,
+    required this.child,
+    this.blurSigma,
+    this.radius,
+    this.contourAlpha,
+    this.spotlightEnabled,
+    this.materialMix,
+    this.materialBlend,
+    this.padding,
+    this.margin,
+    this.onTap,
+  });
+
+  final Widget child;
+  final double? blurSigma;
+  final double? radius;
+  final double? contourAlpha;
+  final bool? spotlightEnabled;
+  final Color? materialMix;
+  final Color? materialBlend;
+  final EdgeInsetsGeometry? padding;
+  final EdgeInsetsGeometry? margin;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ext = CouiThemeExtension.of(context);
+    if (!ext.enabled) {
+      return Container(margin: margin, padding: padding, child: child);
+    }
+    final scheme = Theme.of(context).colorScheme;
+    final sigma = blurSigma ?? ext.blurSigma;
+    final r = radius ?? ext.cornerRadius;
+    final contour = contourAlpha ?? ext.contourAlpha;
+    final mix = materialMix ?? scheme.primary.withValues(alpha: ext.materialMixAlpha);
+    final blend = materialBlend ?? scheme.secondary.withValues(alpha: ext.materialBlendAlpha);
+
+    Widget content = ClipRRect(
+      borderRadius: BorderRadius.circular(r),
+      child: BackdropFilter(
+        filter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: Color.alphaBlend(blend, mix),
+            borderRadius: BorderRadius.circular(r),
+          ),
+          child: child,
+        ),
+      ),
+    );
+
+    content = CustomPaint(
+      painter: _CouiContourPainter(radius: r, alpha: contour),
+      child: content,
+    );
+
+    if ((spotlightEnabled ?? ext.spotlightEnabled) && onTap != null) {
+      content = CouiSpotlight(
+        radius: r,
+        enabled: true,
+        child: content,
+      );
+    }
+
+    if (padding != null) content = Padding(padding: padding!, child: content);
+    if (margin != null) content = Padding(padding: margin!, child: content);
+    if (onTap != null) {
+      content = InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(r),
+        splashFactory: NoSplash.splashFactory,
+        highlightColor: Colors.white.withValues(alpha: 0.08),
+        hoverColor: Colors.white.withValues(alpha: 0.05),
+        child: content,
+      );
+    }
+    return content;
+  }
+}
+
+class _CouiContourPainter extends CustomPainter {
+  const _CouiContourPainter({required this.radius, required this.alpha});
+
+  final double radius;
+  final double alpha;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (alpha <= 0) return;
+    final rect = Offset.zero & size;
+    final r = radius.clamp(0.0, size.shortestSide / 2);
+    final path = Path()..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(r)));
+    canvas.save();
+    canvas.clipPath(path);
+    // 白光轮廓内晕：上沿亮、下沿微亮，近似 COUI CouiContour
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.2
+        ..color = Colors.white.withValues(alpha: alpha),
+    );
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = ui.LinearGradient(
+          colors: [
+            Colors.white.withValues(alpha: alpha * 0.22),
+            Colors.transparent,
+            Colors.transparent,
+            Colors.white.withValues(alpha: alpha * 0.10),
+          ],
+          stops: const [0.0, 0.3, 0.75, 1.0],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ).createShader(rect),
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _CouiContourPainter oldDelegate) =>
+      oldDelegate.radius != radius || oldDelegate.alpha != alpha;
+}
+
+/// 跟手光（近似 COUI rememberCouiSpotlight）：触点处柔光，抬手后衰减。
+class CouiSpotlight extends StatefulWidget {
+  const CouiSpotlight({
+    super.key,
+    required this.child,
+    this.enabled = true,
+    this.radius = 20,
+    this.intensity = 0.16,
+  });
+
+  final Widget child;
+  final bool enabled;
+  final double radius;
+  final double intensity;
+
+  @override
+  State<CouiSpotlight> createState() => _CouiSpotlightState();
+}
+
+class _CouiSpotlightState extends State<CouiSpotlight>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  Offset? _local;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 260),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _update(Offset? pos) {
+    if (!widget.enabled) return;
+    setState(() => _local = pos);
+    if (pos != null) {
+      _controller.forward();
+    } else {
+      _controller.reverse();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.enabled) return widget.child;
+    return Listener(
+      onPointerDown: (e) => _update(e.localPosition),
+      onPointerMove: (e) => _update(e.localPosition),
+      onPointerUp: (_) => _update(null),
+      onPointerCancel: (_) => _update(null),
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, child) {
+          final pos = _local;
+          final alpha = widget.intensity * _controller.value;
+          return CustomPaint(
+            foregroundPainter: (pos == null || alpha <= 0.001)
+                ? null
+                : _CouiSpotlightPainter(
+                    center: pos,
+                    radius: widget.radius,
+                    alpha: alpha,
+                  ),
+            child: child,
+          );
+        },
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+class _CouiSpotlightPainter extends CustomPainter {
+  const _CouiSpotlightPainter({
+    required this.center,
+    required this.radius,
+    required this.alpha,
+  });
+
+  final Offset center;
+  final double radius;
+  final double alpha;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final r = radius.clamp(0.0, size.shortestSide / 2);
+    final path = Path()..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(r)));
+    canvas.save();
+    canvas.clipPath(path);
+    final spotRadius = (size.shortestSide * 0.55).clamp(60.0, 220.0);
+    canvas.drawCircle(
+      center,
+      spotRadius,
+      Paint()
+        ..blendMode = BlendMode.softLight
+        ..shader = ui.RadialGradient(
+          colors: [
+            Colors.white.withValues(alpha: alpha),
+            Colors.white.withValues(alpha: alpha * 0.35),
+            Colors.transparent,
+          ],
+        ).createShader(Rect.fromCircle(center: center, radius: spotRadius)),
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _CouiSpotlightPainter oldDelegate) =>
+      oldDelegate.center != center ||
+      oldDelegate.alpha != alpha ||
+      oldDelegate.radius != radius;
+}

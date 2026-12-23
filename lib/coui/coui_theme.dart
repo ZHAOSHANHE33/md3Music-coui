@@ -1,1 +1,274 @@
-aW1wb3J0ICdkYXJ0OnVpJyBhcyB1aTsKCmltcG9ydCAncGFja2FnZTpmbHV0dGVyL21hdGVyaWFsLmRhcnQnOwppbXBvcnQgJ3BhY2thZ2U6Zmx1dHRlci9yZW5kZXJpbmcuZGFydCc7CgovLy8gQ09VSSDlh53lhYnop4bmlYjpo47moLzlsYLvvIhQMO+8ieOAggovLy8KLy8vIOS7peeLrOeriyBUaGVtZUV4dGVuc2lvbiDnmoTlvaLlvI/mjILliLDkuIrmuLggVGhlbWVEYXRhIOS4iu+8jAovLy8g5LiN5pS55LiK5ri45Lu75L2V5Y6f5pyJ5qC35byP5a6e546w77yb5YWz6Zet5byA5YWz5pe2IFtjb3VpQXBwbHldIOWOn+agt+i/lOWbnuOAggpjbGFzcyBDb3VpVGhlbWVFeHRlbnNpb24gZXh0ZW5kcyBUaGVtZUV4dGVuc2lvbjxDb3VpVGhlbWVFeHRlbnNpb24+IHsKICBjb25zdCBDb3VpVGhlbWVFeHRlbnNpb24oewogICAgcmVxdWlyZWQgdGhpcy5lbmFibGVkLAogICAgcmVxdWlyZWQgdGhpcy5pc0RhcmssCiAgICByZXF1aXJlZCB0aGlzLmNvcm5lclJhZGl1cywKICAgIHJlcXVpcmVkIHRoaXMuY29ybmVyV2VpZ2h0LAogICAgcmVxdWlyZWQgdGhpcy5ibHVyU2lnbWEsCiAgICByZXF1aXJlZCB0aGlzLmNvbnRvdXJBbHBoYSwKICAgIHJlcXVpcmVkIHRoaXMuc3BvdGxpZ2h0RW5hYmxlZCwKICAgIHJlcXVpcmVkIHRoaXMubWF0ZXJpYWxNaXhBbHBoYSwKICAgIHJlcXVpcmVkIHRoaXMubWF0ZXJpYWxCbGVuZEFscGhhLAogICAgcmVxdWlyZWQgdGhpcy5tb3Rpb25EdXJhdGlvbiwKICB9KTsKCiAgZmluYWwgYm9vbCBlbmFibGVkOwogIGZpbmFsIGJvb2wgaXNEYXJrOwogIGZpbmFsIGRvdWJsZSBjb3JuZXJSYWRpdXM7CiAgZmluYWwgZG91YmxlIGNvcm5lcldlaWdodDsKICBmaW5hbCBkb3VibGUgYmx1clNpZ21hOwogIGZpbmFsIGRvdWJsZSBjb250b3VyQWxwaGE7CiAgZmluYWwgYm9vbCBzcG90bGlnaHRFbmFibGVkOwogIGZpbmFsIGRvdWJsZSBtYXRlcmlhbE1peEFscGhhOwogIGZpbmFsIGRvdWJsZSBtYXRlcmlhbEJsZW5kQWxwaGE7CiAgZmluYWwgRHVyYXRpb24gbW90aW9uRHVyYXRpb247CgogIHN0YXRpYyBDb3VpVGhlbWVFeHRlbnNpb24gb2YoQnVpbGRDb250ZXh0IGNvbnRleHQpID0+CiAgICAgIFRoZW1lLm9mKGNvbnRleHQpLmV4dGVuc2lvbjxDb3VpVGhlbWVFeHRlbnNpb24+KCkgPz8gZGlzYWJsZWQ7CgogIHN0YXRpYyBjb25zdCBDb3VpVGhlbWVFeHRlbnNpb24gZGlzYWJsZWQgPSBDb3VpVGhlbWVFeHRlbnNpb24oCiAgICBlbmFibGVkOiBmYWxzZSwKICAgIGlzRGFyazogZmFsc2UsCiAgICBjb3JuZXJSYWRpdXM6IDIwLAogICAgY29ybmVyV2VpZ2h0OiAyLjIsCiAgICBibHVyU2lnbWE6IDE4LAogICAgY29udG91ckFscGhhOiAwLAogICAgc3BvdGxpZ2h0RW5hYmxlZDogZmFsc2UsCiAgICBtYXRlcmlhbE1peEFscGhhOiAwLAogICAgbWF0ZXJpYWxCbGVuZEFscGhhOiAwLAogICAgbW90aW9uRHVyYXRpb246IER1cmF0aW9uKG1pbGxpc2Vjb25kczogMjIwKSwKICApOwoKICBmYWN0b3J5IENvdWlUaGVtZUV4dGVuc2lvbi5mcm9tQ29sb3JTY2hlbWUoCiAgICBDb2xvclNjaGVtZSBzY2hlbWUsIHsKICAgIHJlcXVpcmVkIGJvb2wgZW5hYmxlZCwKICAgIHJlcXVpcmVkIGJvb2wgaXNEYXJrLAogIH0pIHsKICAgIHJldHVybiBDb3VpVGhlbWVFeHRlbnNpb24oCiAgICAgIGVuYWJsZWQ6IGVuYWJsZWQsCiAgICAgIGlzRGFyazogaXNEYXJrLAogICAgICBjb3JuZXJSYWRpdXM6IDIwLAogICAgICBjb3JuZXJXZWlnaHQ6IDIuMiwKICAgICAgYmx1clNpZ21hOiBpc0RhcmsgPyAyMiA6IDE4LAogICAgICBjb250b3VyQWxwaGE6IGlzRGFyayA/IDAuMjYgOiAwLjQyLAogICAgICBzcG90bGlnaHRFbmFibGVkOiB0cnVlLAogICAgICBtYXRlcmlhbE1peEFscGhhOiBpc0RhcmsgPyAwLjI0IDogMC4yOCwKICAgICAgbWF0ZXJpYWxCbGVuZEFscGhhOiBpc0RhcmsgPyAwLjEwIDogMC4xNCwKICAgICAgbW90aW9uRHVyYXRpb246IGNvbnN0IER1cmF0aW9uKG1pbGxpc2Vjb25kczogMjQwKSwKICAgICk7CiAgfQoKICBAb3ZlcnJpZGUKICBDb3VpVGhlbWVFeHRlbnNpb24gY29weVdpdGgoewogICAgYm9vbD8gZW5hYmxlZCwKICAgIGJvb2w/IGlzRGFyaywKICAgIGRvdWJsZT8gY29ybmVyUmFkaXVzLAogICAgZG91YmxlPyBjb3JuZXJXZWlnaHQsCiAgICBkb3VibGU/IGJsdXJTaWdtYSwKICAgIGRvdWJsZT8gY29udG91ckFscGhhLAogICAgYm9vbD8gc3BvdGxpZ2h0RW5hYmxlZCwKICAgIGRvdWJsZT8gbWF0ZXJpYWxNaXhBbHBoYSwKICAgIGRvdWJsZT8gbWF0ZXJpYWxCbGVuZEFscGhhLAogICAgRHVyYXRpb24/IG1vdGlvbkR1cmF0aW9uLAogIH0pIHsKICAgIHJldHVybiBDb3VpVGhlbWVFeHRlbnNpb24oCiAgICAgIGVuYWJsZWQ6IGVuYWJsZWQgPz8gdGhpcy5lbmFibGVkLAogICAgICBpc0Rhcms6IGlzRGFyayA/PyB0aGlzLmlzRGFyaywKICAgICAgY29ybmVyUmFkaXVzOiBjb3JuZXJSYWRpdXMgPz8gdGhpcy5jb3JuZXJSYWRpdXMsCiAgICAgIGNvcm5lcldlaWdodDogY29ybmVyV2VpZ2h0ID8/IHRoaXMuY29ybmVyV2VpZ2h0LAogICAgICBibHVyU2lnbWE6IGJsdXJTaWdtYSA/PyB0aGlzLmJsdXJTaWdtYSwKICAgICAgY29udG91ckFscGhhOiBjb250b3VyQWxwaGEgPz8gdGhpcy5jb250b3VyQWxwaGEsCiAgICAgIHNwb3RsaWdodEVuYWJsZWQ6IHNwb3RsaWdodEVuYWJsZWQgPz8gdGhpcy5zcG90bGlnaHRFbmFibGVkLAogICAgICBtYXRlcmlhbE1peEFscGhhOiBtYXRlcmlhbE1peEFscGhhID8/IHRoaXMubWF0ZXJpYWxNaXhBbHBoYSwKICAgICAgbWF0ZXJpYWxCbGVuZEFscGhhOiBtYXRlcmlhbEJsZW5kQWxwaGEgPz8gdGhpcy5tYXRlcmlhbEJsZW5kQWxwaGEsCiAgICAgIG1vdGlvbkR1cmF0aW9uOiBtb3Rpb25EdXJhdGlvbiA/PyB0aGlzLm1vdGlvbkR1cmF0aW9uLAogICAgKTsKICB9CgogIEBvdmVycmlkZQogIENvdWlUaGVtZUV4dGVuc2lvbiBsZXJwKENvdWlUaGVtZUV4dGVuc2lvbj8gb3RoZXIsIGRvdWJsZSB0KSB7CiAgICBpZiAob3RoZXIgPT0gbnVsbCkgcmV0dXJuIHRoaXM7CiAgICByZXR1cm4gQ291aVRoZW1lRXh0ZW5zaW9uKAogICAgICBlbmFibGVkOiB0IDwgMC41ID8gZW5hYmxlZCA6IG90aGVyLmVuYWJsZWQsCiAgICAgIGlzRGFyazogdCA8IDAuNSA/IGlzRGFyayA6IG90aGVyLmlzRGFyaywKICAgICAgY29ybmVyUmFkaXVzOiB1aS5sZXJwRG91YmxlKGNvcm5lclJhZGl1cywgb3RoZXIuY29ybmVyUmFkaXVzLCB0KSA/PyBjb3JuZXJSYWRpdXMsCiAgICAgIGNvcm5lcldlaWdodDogdWkubGVycERvdWJsZShjb3JuZXJXZWlnaHQsIG90aGVyLmNvcm5lcldlaWdodCwgdCkgPz8gY29ybmVyV2VpZ2h0LAogICAgICBibHVyU2lnbWE6IHVpLmxlcnBEb3VibGUoYmx1clNpZ21hLCBvdGhlci5ibHVyU2lnbWEsIHQpID8/IGJsdXJTaWdtYSwKICAgICAgY29udG91ckFscGhhOiB1aS5sZXJwRG91YmxlKGNvbnRvdXJBbHBoYSwgb3RoZXIuY29udG91ckFscGhhLCB0KSA/PyBjb250b3VyQWxwaGEsCiAgICAgIHNwb3RsaWdodEVuYWJsZWQ6IHQgPCAwLjUgPyBzcG90bGlnaHRFbmFibGVkIDogb3RoZXIuc3BvdGxpZ2h0RW5hYmxlZCwKICAgICAgbWF0ZXJpYWxNaXhBbHBoYTogdWkubGVycERvdWJsZShtYXRlcmlhbE1peEFscGhhLCBvdGhlci5tYXRlcmlhbE1peEFscGhhLCB0KSA/PyBtYXRlcmlhbE1peEFscGhhLAogICAgICBtYXRlcmlhbEJsZW5kQWxwaGE6IHVpLmxlcnBEb3VibGUobWF0ZXJpYWxCbGVuZEFscGhhLCBvdGhlci5tYXRlcmlhbEJsZW5kQWxwaGEsIHQpID8/IG1hdGVyaWFsQmxlbmRBbHBoYSwKICAgICAgbW90aW9uRHVyYXRpb246IHQgPCAwLjUgPyBtb3Rpb25EdXJhdGlvbiA6IG90aGVyLm1vdGlvbkR1cmF0aW9uLAogICAgKTsKICB9CgogIC8vLyDkuKTlsYLmnZDotKjmt7foibLvvIjov5HkvLwgQ09VSSBsdW1pbm9zaXR5KG1peCkgKyBPdmVybGF5KGJsZW5kKe+8ieOAggogIENvbG9yIG1hdGVyaWFsQ29sb3IoQ29sb3JTY2hlbWUgc2NoZW1lKSB7CiAgICBmaW5hbCBtaXggPSBDb2xvci5hbHBoYUJsZW5kKAogICAgICBzY2hlbWUucHJpbWFyeS53aXRoVmFsdWVzKGFscGhhOiBtYXRlcmlhbE1peEFscGhhKSwKICAgICAgc2NoZW1lLnN1cmZhY2UsCiAgICApOwogICAgcmV0dXJuIENvbG9yLmFscGhhQmxlbmQoCiAgICAgIHNjaGVtZS5zZWNvbmRhcnkud2l0aFZhbHVlcyhhbHBoYTogbWF0ZXJpYWxCbGVuZEFscGhhKSwKICAgICAgbWl4LAogICAgKTsKICB9Cn0KCi8vLyDotoXmpK3lnIbvvIhzcXVpcmNsZe+8ieWchuinkuefqeW9ou+8jOi/keS8vCBDT1VJIENvdWlTaGFwZSDnmoQgY29ybmVyV2VpZ2h0ID49IDLjgIIKY2xhc3MgQ291aVNxdWlyY2xlQm9yZGVyIGV4dGVuZHMgU2hhcGVCb3JkZXIgewogIGNvbnN0IENvdWlTcXVpcmNsZUJvcmRlcih7CiAgICB0aGlzLnJhZGl1cyA9IDIwLAogICAgdGhpcy53ZWlnaHQgPSAyLjIsCiAgICB0aGlzLnNpZGUgPSBCb3JkZXJTaWRlLm5vbmUsCiAgICB0aGlzLmNvbnRvdXJBbHBoYSA9IDAuMjgsCiAgICB0aGlzLmNvbnRvdXJFbmFibGVkID0gdHJ1ZSwKICB9KTsKCiAgZmluYWwgZG91YmxlIHJhZGl1czsKICBmaW5hbCBkb3VibGUgd2VpZ2h0OwogIGZpbmFsIEJvcmRlclNpZGUgc2lkZTsKICBmaW5hbCBkb3VibGUgY29udG91ckFscGhhOwogIGZpbmFsIGJvb2wgY29udG91ckVuYWJsZWQ7CgogIGRvdWJsZSBnZXQgX2sgPT4gKDAuNTUyMyArICh3ZWlnaHQgLSAxLjApLmNsYW1wKDAuMCwgMS41KSAqIDAuMDkpLmNsYW1wKDAuNTIsIDAuNjgpOwoKICBQYXRoIF9wYXRoKFJlY3QgcmVjdCkgewogICAgZmluYWwgciA9IHJhZGl1cy5jbGFtcCgwLjAsIHJlY3Quc2hvcnRlc3RTaWRlIC8gMik7CiAgICBmaW5hbCBrID0gciAqIF9rOwogICAgZmluYWwgcCA9IFBhdGgoKQogICAgICAuLm1vdmVUbyhyZWN0LmxlZnQgKyByLCByZWN0LnRvcCkKICAgICAgLi5saW5lVG8ocmVjdC5yaWdodCAtIHIsIHJlY3QudG9wKQogICAgICAuLmN1YmljVG8ocmVjdC5yaWdodCAtIHIgKyBrLCByZWN0LnRvcCwgcmVjdC5yaWdodCwgcmVjdC50b3AgKyByIC0gaywgcmVjdC5yaWdodCwgcmVjdC50b3AgKyByKQogICAgICAuLmxpbmVUbyhyZWN0LnJpZ2h0LCByZWN0LmJvdHRvbSAtIHIpCiAgICAgIC4uY3ViaWNUbyhyZWN0LnJpZ2h0LCByZWN0LmJvdHRvbSAtIHIgKyBrLCByZWN0LnJpZ2h0IC0gciArIGssIHJlY3QuYm90dG9tLCByZWN0LnJpZ2h0IC0gciwgcmVjdC5ib3R0b20pCiAgICAgIC4ubGluZVRvKHJlY3QubGVmdCArIHIsIHJlY3QuYm90dG9tKQogICAgICAuLmN1YmljVG8ocmVjdC5sZWZ0ICsgciAtIGssIHJlY3QuYm90dG9tLCByZWN0LmxlZnQsIHJlY3QuYm90dG9tIC0gciArIGssIHJlY3QubGVmdCwgcmVjdC5ib3R0b20gLSByKQogICAgICAuLmxpbmVUbyhyZWN0LmxlZnQsIHJlY3QudG9wICsgcikKICAgICAgLi5jdWJpY1RvKHJlY3QubGVmdCwgcmVjdC50b3AgKyByIC0gaywgcmVjdC5sZWZ0ICsgciAtIGssIHJlY3QudG9wLCByZWN0LmxlZnQgKyByLCByZWN0LnRvcCkKICAgICAgLi5jbG9zZSgpOwogICAgcmV0dXJuIHA7CiAgfQoKICBAb3ZlcnJpZGUKICBQYXRoIGdldE91dGVyUGF0aChSZWN0IHJlY3QsIHtUZXh0RGlyZWN0aW9uPyB0ZXh0RGlyZWN0aW9ufSkgPT4gX3BhdGgocmVjdCk7CgogIEBvdmVycmlkZQogIFBhdGggZ2V0SW5uZXJQYXRoKFJlY3QgcmVjdCwge1RleHREaXJlY3Rpb24/IHRleHREaXJlY3Rpb259KSA9PgogICAgICBfcGF0aChyZWN0LmRlZmxhdGUoc2lkZS53aWR0aCkpOwoKICBAb3ZlcnJpZGUKICB2b2lkIHBhaW50KENhbnZhcyBjYW52YXMsIFJlY3QgcmVjdCwge1RleHREaXJlY3Rpb24/IHRleHREaXJlY3Rpb259KSB7CiAgICBmaW5hbCBwYXRoID0gX3BhdGgocmVjdCk7CiAgICBpZiAoY29udG91ckVuYWJsZWQgJiYgY29udG91ckFscGhhID4gMCkgewogICAgICAvLyDlh53lhYnnmb3lhYnova7lu5MgKyDlhoXmmZXvvIjov5HkvLwgQ291aUNvbnRvdXLvvIkKICAgICAgY2FudmFzLnNhdmUoKTsKICAgICAgY2FudmFzLmNsaXBQYXRoKHBhdGgpOwogICAgICBjYW52YXMuZHJhd1BhdGgoCiAgICAgICAgcGF0aCwKICAgICAgICBQYWludCgpCiAgICAgICAgICAuLnN0eWxlID0gUGFpbnRpbmdTdHlsZS5zdHJva2UKICAgICAgICAgIC4uc3Ryb2tlV2lkdGggPSAyLjYKICAgICAgICAgIC4uY29sb3IgPSBDb2xvcnMud2hpdGUud2l0aFZhbHVlcyhhbHBoYTogY29udG91ckFscGhhKSwKICAgICAgKTsKICAgICAgY2FudmFzLmRyYXdSZWN0KAogICAgICAgIHJlY3QsCiAgICAgICAgUGFpbnQoKQogICAgICAgICAgLi5zaGFkZXIgPSB1aS5MaW5lYXJHcmFkaWVudCgKICAgICAgICAgICAgY29sb3JzOiBbCiAgICAgICAgICAgICAgQ29sb3JzLndoaXRlLndpdGhWYWx1ZXMoYWxwaGE6IGNvbnRvdXJBbHBoYSAqIDAuMzUpLAogICAgICAgICAgICAgIENvbG9ycy50cmFuc3BhcmVudCwKICAgICAgICAgICAgICBDb2xvcnMudHJhbnNwYXJlbnQsCiAgICAgICAgICAgICAgQ29sb3JzLndoaXRlLndpdGhWYWx1ZXMoYWxwaGE6IGNvbnRvdXJBbHBoYSAqIDAuMTgpLAogICAgICAgICAgICBdLAogICAgICAgICAgICBzdG9wczogY29uc3QgWzAuMCwgMC4zNSwgMC43LCAxLjBdLAogICAgICAgICAgICBiZWdpbjogQWxpZ25tZW50LnRvcENlbnRlciwKICAgICAgICAgICAgZW5kOiBBbGlnbm1lbnQuYm90dG9tQ2VudGVyLAogICAgICAgICAgKS5jcmVhdGVTaGFkZXIocmVjdCksCiAgICAgICk7CiAgICAgIGNhbnZhcy5yZXN0b3JlKCk7CiAgICB9CiAgICBpZiAoc2lkZS5zdHlsZSAhPSBCb3JkZXJTdHlsZS5ub25lKSB7CiAgICAgIGNhbnZhcy5kcmF3UGF0aChwYXRoLCBzaWRlLnRvUGFpbnQoKSk7CiAgICB9CiAgfQoKICBAb3ZlcnJpZGUKICBTaGFwZUJvcmRlciBzY2FsZShkb3VibGUgdCkgPT4gQ291aVNxdWlyY2xlQm9yZGVyKAogICAgICAgIHJhZGl1czogcmFkaXVzICogdCwKICAgICAgICB3ZWlnaHQ6IHdlaWdodCwKICAgICAgICBzaWRlOiBzaWRlLnNjYWxlKHQpLAogICAgICAgIGNvbnRvdXJBbHBoYTogY29udG91ckFscGhhLAogICAgICAgIGNvbnRvdXJFbmFibGVkOiBjb250b3VyRW5hYmxlZCwKICAgICAgKTsKfQoKLy8vIOaKiiBDT1VJIOWHneWFieS4u+mimOaMguWIsOS4iua4uCBUaGVtZURhdGEg5LiK77yb5YWz6Zet5pe25Y6f5qC36L+U5Zue77yM6Zu25L615YWl44CCClRoZW1lRGF0YSBjb3VpQXBwbHkoVGhlbWVEYXRhIGJhc2UsIHtyZXF1aXJlZCBib29sIGVuYWJsZWQsIHJlcXVpcmVkIGJvb2wgaXNEYXJrfSkgewogIGlmICghZW5hYmxlZCkgcmV0dXJuIGJhc2U7CiAgZmluYWwgZXh0ID0gQ291aVRoZW1lRXh0ZW5zaW9uLmZyb21Db2xvclNjaGVtZSgKICAgIGJhc2UuY29sb3JTY2hlbWUsCiAgICBlbmFibGVkOiB0cnVlLAogICAgaXNEYXJrOiBpc0RhcmssCiAgKTsKICBmaW5hbCBzaGFwZSA9IENvdWlTcXVpcmNsZUJvcmRlcigKICAgIHJhZGl1czogZXh0LmNvcm5lclJhZGl1cywKICAgIHdlaWdodDogZXh0LmNvcm5lcldlaWdodCwKICAgIGNvbnRvdXJBbHBoYTogZXh0LmNvbnRvdXJBbHBoYSwKICApOwogIGZpbmFsIHBpbGFzdGVyID0gQ291aVNxdWlyY2xlQm9yZGVyKAogICAgcmFkaXVzOiAyOCwKICAgIHdlaWdodDogMi40LAogICAgY29udG91ckFscGhhOiBleHQuY29udG91ckFscGhhLAogICk7CiAgZmluYWwgc3VyZmFjZSA9IGV4dC5tYXRlcmlhbENvbG9yKGJhc2UuY29sb3JTY2hlbWUpOwoKICByZXR1cm4gYmFzZS5jb3B5V2l0aCgKICAgIGV4dGVuc2lvbnM6IDxUaGVtZUV4dGVuc2lvbjxkeW5hbWljPj5bCiAgICAgIC4uLmJhc2UuZXh0ZW5zaW9ucywKICAgICAgZXh0LAogICAgXSwKICAgIGNhcmRUaGVtZTogKGJhc2UuY2FyZFRoZW1lID8/IGNvbnN0IENhcmRUaGVtZURhdGEoKSkuY29weVdpdGgoCiAgICAgIGNvbG9yOiBzdXJmYWNlLndpdGhWYWx1ZXMoYWxwaGE6IGlzRGFyayA/IDAuNzIgOiAwLjc4KSwKICAgICAgc3VyZmFjZVRpbnRDb2xvcjogQ29sb3JzLnRyYW5zcGFyZW50LAogICAgICBlbGV2YXRpb246IDAsCiAgICAgIHNoYXBlOiBzaGFwZSwKICAgICksCiAgICBkaWFsb2dUaGVtZTogKGJhc2UuZGlhbG9nVGhlbWUgPz8gY29uc3QgRGlhbG9nVGhlbWVEYXRhKCkpLmNvcHlXaXRoKAogICAgICBiYWNrZ3JvdW5kQ29sb3I6IHN1cmZhY2Uud2l0aFZhbHVlcyhhbHBoYTogMC45MiksCiAgICAgIHN1cmZhY2VUaW50Q29sb3I6IENvbG9ycy50cmFuc3BhcmVudCwKICAgICAgZWxldmF0aW9uOiAwLAogICAgICBzaGFwZTogcGlsYXN0ZXIsCiAgICApLAogICAgYm90dG9tU2hlZXRUaGVtZTogKGJhc2UuYm90dG9tU2hlZXRUaGVtZSA/PyBjb25zdCBCb3R0b21TaGVldFRoZW1lRGF0YSgpKS5jb3B5V2l0aCgKICAgICAgYmFja2dyb3VuZENvbG9yOiBzdXJmYWNlLndpdGhWYWx1ZXMoYWxwaGE6IDAuOTApLAogICAgICBzdXJmYWNlVGludENvbG9yOiBDb2xvcnMudHJhbnNwYXJlbnQsCiAgICAgIGVsZXZhdGlvbjogMCwKICAgICAgc2hhcGU6IHBpbGFzdGVyLAogICAgKSwKICAgIG5hdmlnYXRpb25CYXJUaGVtZTogKGJhc2UubmF2aWdhdGlvbkJhclRoZW1lID8/IGNvbnN0IE5hdmlnYXRpb25CYXJUaGVtZURhdGEoKSkuY29weVdpdGgoCiAgICAgIGJhY2tncm91bmRDb2xvcjogc3VyZmFjZS53aXRoVmFsdWVzKGFscGhhOiBpc0RhcmsgPyAwLjc2IDogMC44MiksCiAgICAgIHN1cmZhY2VUaW50Q29sb3I6IENvbG9ycy50cmFuc3BhcmVudCwKICAgICAgZWxldmF0aW9uOiAwLAogICAgICBpbmRpY2F0b3JTaGFwZTogY29uc3QgU3RhZGl1bUJvcmRlcigpLAogICAgKSwKICAgIHNuYWNrQmFyVGhlbWU6IChiYXNlLnNuYWNrQmFyVGhlbWUgPz8gY29uc3QgU25hY2tCYXJUaGVtZURhdGEoKSkuY29weVdpdGgoCiAgICAgIGJhY2tncm91bmRDb2xvcjogc3VyZmFjZS53aXRoVmFsdWVzKGFscGhhOiAwLjk0KSwKICAgICAgc2hhcGU6IHNoYXBlLAogICAgICBlbGV2YXRpb246IDAsCiAgICAgIGJlaGF2aW9yOiBTbmFja0JhckJlaGF2aW9yLmZsb2F0aW5nLAogICAgKSwKICAgIGRpdmlkZXJUaGVtZTogKGJhc2UuZGl2aWRlclRoZW1lID8/IGNvbnN0IERpdmlkZXJUaGVtZURhdGEoKSkuY29weVdpdGgoCiAgICAgIGNvbG9yOiBDb2xvcnMud2hpdGUud2l0aFZhbHVlcyhhbHBoYTogaXNEYXJrID8gMC4wOCA6IDAuMTQpLAogICAgKSwKICApOwp9Cg==
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+
+/// COUI 凝光视效风格层（P0）。
+///
+/// 以独立 ThemeExtension 的形式挂到上游 ThemeData 上，
+/// 不改上游任何原有样式实现；关闭开关时 [couiApply] 原样返回。
+class CouiThemeExtension extends ThemeExtension<CouiThemeExtension> {
+  const CouiThemeExtension({
+    required this.enabled,
+    required this.isDark,
+    required this.cornerRadius,
+    required this.cornerWeight,
+    required this.blurSigma,
+    required this.contourAlpha,
+    required this.spotlightEnabled,
+    required this.materialMixAlpha,
+    required this.materialBlendAlpha,
+    required this.motionDuration,
+  });
+
+  final bool enabled;
+  final bool isDark;
+  final double cornerRadius;
+  final double cornerWeight;
+  final double blurSigma;
+  final double contourAlpha;
+  final bool spotlightEnabled;
+  final double materialMixAlpha;
+  final double materialBlendAlpha;
+  final Duration motionDuration;
+
+  static CouiThemeExtension of(BuildContext context) =>
+      Theme.of(context).extension<CouiThemeExtension>() ?? disabled;
+
+  static const CouiThemeExtension disabled = CouiThemeExtension(
+    enabled: false,
+    isDark: false,
+    cornerRadius: 20,
+    cornerWeight: 2.2,
+    blurSigma: 18,
+    contourAlpha: 0,
+    spotlightEnabled: false,
+    materialMixAlpha: 0,
+    materialBlendAlpha: 0,
+    motionDuration: Duration(milliseconds: 220),
+  );
+
+  factory CouiThemeExtension.fromColorScheme(
+    ColorScheme scheme, {
+    required bool enabled,
+    required bool isDark,
+  }) {
+    return CouiThemeExtension(
+      enabled: enabled,
+      isDark: isDark,
+      cornerRadius: 20,
+      cornerWeight: 2.2,
+      blurSigma: isDark ? 22 : 18,
+      contourAlpha: isDark ? 0.26 : 0.42,
+      spotlightEnabled: true,
+      materialMixAlpha: isDark ? 0.24 : 0.28,
+      materialBlendAlpha: isDark ? 0.10 : 0.14,
+      motionDuration: const Duration(milliseconds: 240),
+    );
+  }
+
+  @override
+  CouiThemeExtension copyWith({
+    bool? enabled,
+    bool? isDark,
+    double? cornerRadius,
+    double? cornerWeight,
+    double? blurSigma,
+    double? contourAlpha,
+    bool? spotlightEnabled,
+    double? materialMixAlpha,
+    double? materialBlendAlpha,
+    Duration? motionDuration,
+  }) {
+    return CouiThemeExtension(
+      enabled: enabled ?? this.enabled,
+      isDark: isDark ?? this.isDark,
+      cornerRadius: cornerRadius ?? this.cornerRadius,
+      cornerWeight: cornerWeight ?? this.cornerWeight,
+      blurSigma: blurSigma ?? this.blurSigma,
+      contourAlpha: contourAlpha ?? this.contourAlpha,
+      spotlightEnabled: spotlightEnabled ?? this.spotlightEnabled,
+      materialMixAlpha: materialMixAlpha ?? this.materialMixAlpha,
+      materialBlendAlpha: materialBlendAlpha ?? this.materialBlendAlpha,
+      motionDuration: motionDuration ?? this.motionDuration,
+    );
+  }
+
+  @override
+  CouiThemeExtension lerp(CouiThemeExtension? other, double t) {
+    if (other == null) return this;
+    return CouiThemeExtension(
+      enabled: t < 0.5 ? enabled : other.enabled,
+      isDark: t < 0.5 ? isDark : other.isDark,
+      cornerRadius: ui.lerpDouble(cornerRadius, other.cornerRadius, t) ?? cornerRadius,
+      cornerWeight: ui.lerpDouble(cornerWeight, other.cornerWeight, t) ?? cornerWeight,
+      blurSigma: ui.lerpDouble(blurSigma, other.blurSigma, t) ?? blurSigma,
+      contourAlpha: ui.lerpDouble(contourAlpha, other.contourAlpha, t) ?? contourAlpha,
+      spotlightEnabled: t < 0.5 ? spotlightEnabled : other.spotlightEnabled,
+      materialMixAlpha: ui.lerpDouble(materialMixAlpha, other.materialMixAlpha, t) ?? materialMixAlpha,
+      materialBlendAlpha: ui.lerpDouble(materialBlendAlpha, other.materialBlendAlpha, t) ?? materialBlendAlpha,
+      motionDuration: t < 0.5 ? motionDuration : other.motionDuration,
+    );
+  }
+
+  /// 两层材质混色（近似 COUI luminosity(mix) + Overlay(blend)）。
+  Color materialColor(ColorScheme scheme) {
+    final mix = Color.alphaBlend(
+      scheme.primary.withValues(alpha: materialMixAlpha),
+      scheme.surface,
+    );
+    return Color.alphaBlend(
+      scheme.secondary.withValues(alpha: materialBlendAlpha),
+      mix,
+    );
+  }
+}
+
+/// 超椭圆（squircle）圆角矩形，近似 COUI CouiShape 的 cornerWeight >= 2。
+class CouiSquircleBorder extends ShapeBorder {
+  const CouiSquircleBorder({
+    this.radius = 20,
+    this.weight = 2.2,
+    this.side = BorderSide.none,
+    this.contourAlpha = 0.28,
+    this.contourEnabled = true,
+  });
+
+  final double radius;
+  final double weight;
+  final BorderSide side;
+  final double contourAlpha;
+  final bool contourEnabled;
+
+  double get _k => (0.5523 + (weight - 1.0).clamp(0.0, 1.5) * 0.09).clamp(0.52, 0.68);
+
+  Path _path(Rect rect) {
+    final r = radius.clamp(0.0, rect.shortestSide / 2);
+    final k = r * _k;
+    final p = Path()
+      ..moveTo(rect.left + r, rect.top)
+      ..lineTo(rect.right - r, rect.top)
+      ..cubicTo(rect.right - r + k, rect.top, rect.right, rect.top + r - k, rect.right, rect.top + r)
+      ..lineTo(rect.right, rect.bottom - r)
+      ..cubicTo(rect.right, rect.bottom - r + k, rect.right - r + k, rect.bottom, rect.right - r, rect.bottom)
+      ..lineTo(rect.left + r, rect.bottom)
+      ..cubicTo(rect.left + r - k, rect.bottom, rect.left, rect.bottom - r + k, rect.left, rect.bottom - r)
+      ..lineTo(rect.left, rect.top + r)
+      ..cubicTo(rect.left, rect.top + r - k, rect.left + r - k, rect.top, rect.left + r, rect.top)
+      ..close();
+    return p;
+  }
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) => _path(rect);
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
+      _path(rect.deflate(side.width));
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
+    final path = _path(rect);
+    if (contourEnabled && contourAlpha > 0) {
+      // 凝光白光轮廓 + 内晕（近似 CouiContour）
+      canvas.save();
+      canvas.clipPath(path);
+      canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.6
+          ..color = Colors.white.withValues(alpha: contourAlpha),
+      );
+      canvas.drawRect(
+        rect,
+        Paint()
+          ..shader = ui.LinearGradient(
+            colors: [
+              Colors.white.withValues(alpha: contourAlpha * 0.35),
+              Colors.transparent,
+              Colors.transparent,
+              Colors.white.withValues(alpha: contourAlpha * 0.18),
+            ],
+            stops: const [0.0, 0.35, 0.7, 1.0],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ).createShader(rect),
+      );
+      canvas.restore();
+    }
+    if (side.style != BorderStyle.none) {
+      canvas.drawPath(path, side.toPaint());
+    }
+  }
+
+  @override
+  ShapeBorder scale(double t) => CouiSquircleBorder(
+        radius: radius * t,
+        weight: weight,
+        side: side.scale(t),
+        contourAlpha: contourAlpha,
+        contourEnabled: contourEnabled,
+      );
+}
+
+/// 把 COUI 凝光主题挂到上游 ThemeData 上；关闭时原样返回，零侵入。
+ThemeData couiApply(ThemeData base, {required bool enabled, required bool isDark}) {
+  if (!enabled) return base;
+  final ext = CouiThemeExtension.fromColorScheme(
+    base.colorScheme,
+    enabled: true,
+    isDark: isDark,
+  );
+  final shape = CouiSquircleBorder(
+    radius: ext.cornerRadius,
+    weight: ext.cornerWeight,
+    contourAlpha: ext.contourAlpha,
+  );
+  final pilaster = CouiSquircleBorder(
+    radius: 28,
+    weight: 2.4,
+    contourAlpha: ext.contourAlpha,
+  );
+  final surface = ext.materialColor(base.colorScheme);
+
+  return base.copyWith(
+    extensions: <ThemeExtension<dynamic>>[
+      ...base.extensions,
+      ext,
+    ],
+    cardTheme: (base.cardTheme ?? const CardThemeData()).copyWith(
+      color: surface.withValues(alpha: isDark ? 0.72 : 0.78),
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      shape: shape,
+    ),
+    dialogTheme: (base.dialogTheme ?? const DialogThemeData()).copyWith(
+      backgroundColor: surface.withValues(alpha: 0.92),
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      shape: pilaster,
+    ),
+    bottomSheetTheme: (base.bottomSheetTheme ?? const BottomSheetThemeData()).copyWith(
+      backgroundColor: surface.withValues(alpha: 0.90),
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      shape: pilaster,
+    ),
+    navigationBarTheme: (base.navigationBarTheme ?? const NavigationBarThemeData()).copyWith(
+      backgroundColor: surface.withValues(alpha: isDark ? 0.76 : 0.82),
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      indicatorShape: const StadiumBorder(),
+    ),
+    snackBarTheme: (base.snackBarTheme ?? const SnackBarThemeData()).copyWith(
+      backgroundColor: surface.withValues(alpha: 0.94),
+      shape: shape,
+      elevation: 0,
+      behavior: SnackBarBehavior.floating,
+    ),
+    dividerTheme: (base.dividerTheme ?? const DividerThemeData()).copyWith(
+      color: Colors.white.withValues(alpha: isDark ? 0.08 : 0.14),
+    ),
+  );
+}

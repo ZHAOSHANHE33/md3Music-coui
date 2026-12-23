@@ -1,1 +1,154 @@
-aW1wb3J0ICdwYWNrYWdlOmZsdXR0ZXIvbWF0ZXJpYWwuZGFydCc7CmltcG9ydCAncGFja2FnZTpmbHV0dGVyL3NlcnZpY2VzLmRhcnQnOwppbXBvcnQgJ3BhY2thZ2U6c2hhcmVfcGx1cy9zaGFyZV9wbHVzLmRhcnQnOwoKaW1wb3J0ICdhY2NvdW50X2JhY2t1cF9zZXJ2aWNlLmRhcnQnOwppbXBvcnQgJ2NvdWlfZWZmZWN0cy5kYXJ0JzsKCi8vLyDnmbvlvZXkv6Hmga/lr7zlhaXlr7zlh7rpobXvvJrljbjovb3ph43oo4XliY3lkI7ov4Hnp7vnmbvlvZXmgIHvvIzpgb/lhY3ph43lpI3miavnoIHjgIIKY2xhc3MgQWNjb3VudEJhY2t1cFBhZ2UgZXh0ZW5kcyBTdGF0ZWZ1bFdpZGdldCB7CiAgY29uc3QgQWNjb3VudEJhY2t1cFBhZ2Uoe3N1cGVyLmtleX0pOwoKICBAb3ZlcnJpZGUKICBTdGF0ZTxBY2NvdW50QmFja3VwUGFnZT4gY3JlYXRlU3RhdGUoKSA9PiBfQWNjb3VudEJhY2t1cFBhZ2VTdGF0ZSgpOwp9CgpjbGFzcyBfQWNjb3VudEJhY2t1cFBhZ2VTdGF0ZSBleHRlbmRzIFN0YXRlPEFjY291bnRCYWNrdXBQYWdlPiB7CiAgZmluYWwgX2lucHV0Q29udHJvbGxlciA9IFRleHRFZGl0aW5nQ29udHJvbGxlcigpOwogIGJvb2wgX2J1c3kgPSBmYWxzZTsKICBTdHJpbmc/IF9tZXNzYWdlOwoKICBAb3ZlcnJpZGUKICB2b2lkIGRpc3Bvc2UoKSB7CiAgICBfaW5wdXRDb250cm9sbGVyLmRpc3Bvc2UoKTsKICAgIHN1cGVyLmRpc3Bvc2UoKTsKICB9CgogIEZ1dHVyZTx2b2lkPiBfZXhwb3J0KHtyZXF1aXJlZCBib29sIHNoYXJlRmlsZX0pIGFzeW5jIHsKICAgIHNldFN0YXRlKCgpID0+IF9idXN5ID0gdHJ1ZSk7CiAgICB0cnkgewogICAgICBmaW5hbCBkYXRhID0gYXdhaXQgQWNjb3VudEJhY2t1cFNlcnZpY2UuZXhwb3J0RGF0YSgpOwogICAgICBmaW5hbCB0ZXh0ID0gQWNjb3VudEJhY2t1cFNlcnZpY2UuZW5jb2RlKGRhdGEpOwogICAgICBmaW5hbCBhY2NvdW50Q291bnQgPSAoZGF0YVsncHJlZnMnXSBhcyBNYXApLmtleXMKICAgICAgICAgIC53aGVyZSgoaykgPT4gay50b1N0cmluZygpLnN0YXJ0c1dpdGgoJ2t1Z291X3VzZXJpZF8nKSkKICAgICAgICAgIC5sZW5ndGg7CiAgICAgIGlmIChzaGFyZUZpbGUpIHsKICAgICAgICBhd2FpdCBTaGFyZS5zaGFyZVhGaWxlcygKICAgICAgICAgIFtYRmlsZS5mcm9tRGF0YSh0ZXh0LmNvZGVVbml0cywgbmFtZTogJ21kM211c2ljLWFjY291bnQtYmFja3VwLmpzb24nLCBtaW1lVHlwZTogJ2FwcGxpY2F0aW9uL2pzb24nKV0sCiAgICAgICAgICBzdWJqZWN0OiAnTUQzTXVzaWMg55m75b2V5aSH5Lu9JywKICAgICAgICApOwogICAgICB9IGVsc2UgewogICAgICAgIGF3YWl0IENsaXBib2FyZC5zZXREYXRhKENsaXBib2FyZERhdGEodGV4dDogdGV4dCkpOwogICAgICB9CiAgICAgIHNldFN0YXRlKCgpID0+IF9tZXNzYWdlID0gJ+W3suWvvOWHuiAkYWNjb3VudENvdW50IOS4qui0puWPt+eahOeZu+W9leS/oeaBrycKICAgICAgICAgICcke3NoYXJlRmlsZSA/ICfvvIjlt7LosIPotbfns7vnu5/liIbkuqvvvIknIDogJ++8iOW3suWkjeWItuWIsOWJqui0tOadv++8iSd9Jyk7CiAgICB9IGNhdGNoIChlKSB7CiAgICAgIHNldFN0YXRlKCgpID0+IF9tZXNzYWdlID0gJ+WvvOWHuuWksei0pe+8miRlJyk7CiAgICB9IGZpbmFsbHkgewogICAgICBpZiAobW91bnRlZCkgc2V0U3RhdGUoKCkgPT4gX2J1c3kgPSBmYWxzZSk7CiAgICB9CiAgfQoKICBGdXR1cmU8dm9pZD4gX2ltcG9ydCgpIGFzeW5jIHsKICAgIGZpbmFsIHRleHQgPSBfaW5wdXRDb250cm9sbGVyLnRleHQudHJpbSgpOwogICAgaWYgKHRleHQuaXNFbXB0eSkgewogICAgICBzZXRTdGF0ZSgoKSA9PiBfbWVzc2FnZSA9ICfor7flhYjnspjotLTlpIfku70gSlNPTiDlhoXlrrknKTsKICAgICAgcmV0dXJuOwogICAgfQogICAgc2V0U3RhdGUoKCkgPT4gX2J1c3kgPSB0cnVlKTsKICAgIHRyeSB7CiAgICAgIGZpbmFsIGRhdGEgPSBBY2NvdW50QmFja3VwU2VydmljZS5kZWNvZGUodGV4dCk7CiAgICAgIGF3YWl0IEFjY291bnRCYWNrdXBTZXJ2aWNlLmltcG9ydERhdGEoZGF0YSk7CiAgICAgIHNldFN0YXRlKCgpID0+IF9tZXNzYWdlID0gJ+WvvOWFpeaIkOWKn++8jOeZu+W9leaAgeW3suaBouWkjScpOwogICAgfSBjYXRjaCAoZSkgewogICAgICBzZXRTdGF0ZSgoKSA9PiBfbWVzc2FnZSA9ICflr7zlhaXlpLHotKXvvJokZScpOwogICAgfSBmaW5hbGx5IHsKICAgICAgaWYgKG1vdW50ZWQpIHNldFN0YXRlKCgpID0+IF9idXN5ID0gZmFsc2UpOwogICAgfQogIH0KCiAgQG92ZXJyaWRlCiAgV2lkZ2V0IGJ1aWxkKEJ1aWxkQ29udGV4dCBjb250ZXh0KSB7CiAgICBmaW5hbCBzY2hlbWUgPSBUaGVtZS5vZihjb250ZXh0KS5jb2xvclNjaGVtZTsKICAgIHJldHVybiBTY2FmZm9sZCgKICAgICAgYXBwQmFyOiBBcHBCYXIodGl0bGU6IGNvbnN0IFRleHQoJ+eZu+W9leS/oeaBr+WvvOWFpeWvvOWHuicpKSwKICAgICAgYm9keTogTGlzdFZpZXcoCiAgICAgICAgcGFkZGluZzogY29uc3QgRWRnZUluc2V0cy5hbGwoMTYpLAogICAgICAgIGNoaWxkcmVuOiBbCiAgICAgICAgICBDb3VpR2xhc3NDb250YWluZXIoCiAgICAgICAgICAgIHBhZGRpbmc6IGNvbnN0IEVkZ2VJbnNldHMuYWxsKDE2KSwKICAgICAgICAgICAgY2hpbGQ6IENvbHVtbigKICAgICAgICAgICAgICBjcm9zc0F4aXNBbGlnbm1lbnQ6IENyb3NzQXhpc0FsaWdubWVudC5zdGFydCwKICAgICAgICAgICAgICBjaGlsZHJlbjogWwogICAgICAgICAgICAgICAgVGV4dCgn5a+85Ye655m75b2V5L+h5oGvJywgc3R5bGU6IFRoZW1lLm9mKGNvbnRleHQpLnRleHRUaGVtZS50aXRsZU1lZGl1bSksCiAgICAgICAgICAgICAgICBjb25zdCBTaXplZEJveChoZWlnaHQ6IDgpLAogICAgICAgICAgICAgICAgY29uc3QgVGV4dCgKICAgICAgICAgICAgICAgICAgJ+WcqOWNuOi9veaXp+eJiOS5i+WJjeWvvOWHuu+8jOWMheWQq+mFt+eLl+eZu+W9lSB0b2tlbuOAgVZJUCB0b2tlbuOAgeWkmui0puWPt+WIl+ihqOS4juiuvuWkh+i6q+S7veOAgicKICAgICAgICAgICAgICAgICAgJ+Wkh+S7veaWh+S7tuWQq+aYjuaWh+WHreaNru+8jOivt+WmpeWWhOS/neeuoe+8jOS4jeimgeWPkee7meS7luS6uuOAgicsCiAgICAgICAgICAgICAgICAgIHN0eWxlOiBUZXh0U3R5bGUoZm9udFNpemU6IDEzKSwKICAgICAgICAgICAgICAgICksCiAgICAgICAgICAgICAgICBjb25zdCBTaXplZEJveChoZWlnaHQ6IDEyKSwKICAgICAgICAgICAgICAgIFJvdygKICAgICAgICAgICAgICAgICAgY2hpbGRyZW46IFsKICAgICAgICAgICAgICAgICAgICBFeHBhbmRlZCgKICAgICAgICAgICAgICAgICAgICAgIGNoaWxkOiBGaWxsZWRCdXR0b24uaWNvbigKICAgICAgICAgICAgICAgICAgICAgICAgb25QcmVzc2VkOiBfYnVzeSA/IG51bGwgOiAoKSA9PiBfZXhwb3J0KHNoYXJlRmlsZTogZmFsc2UpLAogICAgICAgICAgICAgICAgICAgICAgICBpY29uOiBjb25zdCBJY29uKEljb25zLmNvcHkpLAogICAgICAgICAgICAgICAgICAgICAgICBsYWJlbDogY29uc3QgVGV4dCgn5aSN5Yi25Yiw5Ymq6LS05p2/JyksCiAgICAgICAgICAgICAgICAgICAgICApLAogICAgICAgICAgICAgICAgICAgICksCiAgICAgICAgICAgICAgICAgICAgY29uc3QgU2l6ZWRCb3god2lkdGg6IDgpLAogICAgICAgICAgICAgICAgICAgIEV4cGFuZGVkKAogICAgICAgICAgICAgICAgICAgICAgY2hpbGQ6IE91dGxpbmVkQnV0dG9uLmljb24oCiAgICAgICAgICAgICAgICAgICAgICAgIG9uUHJlc3NlZDogX2J1c3kgPyBudWxsIDogKCkgPT4gX2V4cG9ydChzaGFyZUZpbGU6IHRydWUpLAogICAgICAgICAgICAgICAgICAgICAgICBpY29uOiBjb25zdCBJY29uKEljb25zLnNoYXJlKSwKICAgICAgICAgICAgICAgICAgICAgICAgbGFiZWw6IGNvbnN0IFRleHQoJ+S/neWtmCAvIOWIhuS6qycpLAogICAgICAgICAgICAgICAgICAgICAgKSwKICAgICAgICAgICAgICAgICAgICApLAogICAgICAgICAgICAgICAgICBdLAogICAgICAgICAgICAgICAgKSwKICAgICAgICAgICAgICBdLAogICAgICAgICAgICApLAogICAgICAgICAgKSwKICAgICAgICAgIGNvbnN0IFNpemVkQm94KGhlaWdodDogMTYpLAogICAgICAgICAgQ291aUdsYXNzQ29udGFpbmVyKAogICAgICAgICAgICBwYWRkaW5nOiBjb25zdCBFZGdlSW5zZXRzLmFsbCgxNiksCiAgICAgICAgICAgIGNoaWxkOiBDb2x1bW4oCiAgICAgICAgICAgICAgY3Jvc3NBeGlzQWxpZ25tZW50OiBDcm9zc0F4aXNBbGlnbm1lbnQuc3RhcnQsCiAgICAgICAgICAgICAgY2hpbGRyZW46IFsKICAgICAgICAgICAgICAgIFRleHQoJ+WvvOWFpeeZu+W9leS/oeaBrycsIHN0eWxlOiBUaGVtZS5vZihjb250ZXh0KS50ZXh0VGhlbWUudGl0bGVNZWRpdW0pLAogICAgICAgICAgICAgICAgY29uc3QgU2l6ZWRCb3goaGVpZ2h0OiA4KSwKICAgICAgICAgICAgICAgIGNvbnN0IFRleHQoJ+WuieijheaWsOeJiOacrOWQjueymOi0tOS5i+WJjeWvvOWHuueahCBKU09O77yM54K55Ye75a+85YWl5Y2z5Y+v5oGi5aSN55m75b2V5oCB44CCJywgc3R5bGU6IFRleHRTdHlsZShmb250U2l6ZTogMTMpKSwKICAgICAgICAgICAgICAgIGNvbnN0IFNpemVkQm94KGhlaWdodDogMTIpLAogICAgICAgICAgICAgICAgVGV4dEZpZWxkKAogICAgICAgICAgICAgICAgICBjb250cm9sbGVyOiBfaW5wdXRDb250cm9sbGVyLAogICAgICAgICAgICAgICAgICBtYXhMaW5lczogNiwKICAgICAgICAgICAgICAgICAgZGVjb3JhdGlvbjogY29uc3QgSW5wdXREZWNvcmF0aW9uKAogICAgICAgICAgICAgICAgICAgIGhpbnRUZXh0OiAn5Zyo5q2k57KY6LS0IG1kM211c2ljLWFjY291bnQtYmFja3VwLmpzb24g55qE5a6M5pW05YaF5a65JywKICAgICAgICAgICAgICAgICAgICBib3JkZXI6IE91dGxpbmVJbnB1dEJvcmRlcigpLAogICAgICAgICAgICAgICAgICApLAogICAgICAgICAgICAgICAgKSwKICAgICAgICAgICAgICAgIGNvbnN0IFNpemVkQm94KGhlaWdodDogMTIpLAogICAgICAgICAgICAgICAgU2l6ZWRCb3goCiAgICAgICAgICAgICAgICAgIHdpZHRoOiBkb3VibGUuaW5maW5pdHksCiAgICAgICAgICAgICAgICAgIGNoaWxkOiBGaWxsZWRCdXR0b24uaWNvbigKICAgICAgICAgICAgICAgICAgICBvblByZXNzZWQ6IF9idXN5ID8gbnVsbCA6IF9pbXBvcnQsCiAgICAgICAgICAgICAgICAgICAgaWNvbjogY29uc3QgSWNvbihJY29ucy5yZXN0b3JlKSwKICAgICAgICAgICAgICAgICAgICBsYWJlbDogY29uc3QgVGV4dCgn5a+85YWl5bm25oGi5aSN55m75b2VJyksCiAgICAgICAgICAgICAgICAgICksCiAgICAgICAgICAgICAgICApLAogICAgICAgICAgICAgIF0sCiAgICAgICAgICAgICksCiAgICAgICAgICApLAogICAgICAgICAgaWYgKF9tZXNzYWdlICE9IG51bGwpIC4uLlsKICAgICAgICAgICAgY29uc3QgU2l6ZWRCb3goaGVpZ2h0OiAxNiksCiAgICAgICAgICAgIENvdWlHbGFzc0NvbnRhaW5lcigKICAgICAgICAgICAgICBwYWRkaW5nOiBjb25zdCBFZGdlSW5zZXRzLmFsbCgxMiksCiAgICAgICAgICAgICAgY2hpbGQ6IFRleHQoX21lc3NhZ2UhLCBzdHlsZTogVGV4dFN0eWxlKGNvbG9yOiBzY2hlbWUucHJpbWFyeSkpLAogICAgICAgICAgICApLAogICAgICAgICAgXSwKICAgICAgICBdLAogICAgICApLAogICAgKTsKICB9Cn0K
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
+
+import 'account_backup_service.dart';
+import 'coui_effects.dart';
+
+/// 登录信息导入导出页：卸载重装前后迁移登录态，避免重复扫码。
+class AccountBackupPage extends StatefulWidget {
+  const AccountBackupPage({super.key});
+
+  @override
+  State<AccountBackupPage> createState() => _AccountBackupPageState();
+}
+
+class _AccountBackupPageState extends State<AccountBackupPage> {
+  final _inputController = TextEditingController();
+  bool _busy = false;
+  String? _message;
+
+  @override
+  void dispose() {
+    _inputController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _export({required bool shareFile}) async {
+    setState(() => _busy = true);
+    try {
+      final data = await AccountBackupService.exportData();
+      final text = AccountBackupService.encode(data);
+      final accountCount = (data['prefs'] as Map).keys
+          .where((k) => k.toString().startsWith('kugou_userid_'))
+          .length;
+      if (shareFile) {
+        await Share.shareXFiles(
+          [XFile.fromData(text.codeUnits, name: 'md3music-account-backup.json', mimeType: 'application/json')],
+          subject: 'MD3Music 登录备份',
+        );
+      } else {
+        await Clipboard.setData(ClipboardData(text: text));
+      }
+      setState(() => _message = '已导出 $accountCount 个账号的登录信息'
+          '${shareFile ? '（已调起系统分享）' : '（已复制到剪贴板）'}');
+    } catch (e) {
+      setState(() => _message = '导出失败：$e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _import() async {
+    final text = _inputController.text.trim();
+    if (text.isEmpty) {
+      setState(() => _message = '请先粘贴备份 JSON 内容');
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final data = AccountBackupService.decode(text);
+      await AccountBackupService.importData(data);
+      setState(() => _message = '导入成功，登录态已恢复');
+    } catch (e) {
+      setState(() => _message = '导入失败：$e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: AppBar(title: const Text('登录信息导入导出')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          CouiGlassContainer(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('导出登录信息', style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 8),
+                const Text(
+                  '在卸载旧版之前导出，包含酷狗登录 token、VIP token、多账号列表与设备身份。'
+                  '备份文件含明文凭据，请妥善保管，不要发给他人。',
+                  style: TextStyle(fontSize: 13),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: _busy ? null : () => _export(shareFile: false),
+                        icon: const Icon(Icons.copy),
+                        label: const Text('复制到剪贴板'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _busy ? null : () => _export(shareFile: true),
+                        icon: const Icon(Icons.share),
+                        label: const Text('保存 / 分享'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          CouiGlassContainer(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('导入登录信息', style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 8),
+                const Text('安装新版本后粘贴之前导出的 JSON，点击导入即可恢复登录态。', style: TextStyle(fontSize: 13)),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _inputController,
+                  maxLines: 6,
+                  decoration: const InputDecoration(
+                    hintText: '在此粘贴 md3music-account-backup.json 的完整内容',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: _busy ? null : _import,
+                    icon: const Icon(Icons.restore),
+                    label: const Text('导入并恢复登录'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (_message != null) ...[
+            const SizedBox(height: 16),
+            CouiGlassContainer(
+              padding: const EdgeInsets.all(12),
+              child: Text(_message!, style: TextStyle(color: scheme.primary)),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

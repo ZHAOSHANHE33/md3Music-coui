@@ -1,1 +1,113 @@
-bmFtZTogQ09VSSBCdWlsZCAoc3RhbmRhcmQgYXJtNjQpCgpvbjoKICB3b3JrZmxvd19kaXNwYXRjaDoKICBwdXNoOgogICAgYnJhbmNoZXM6IFtydXN0LWxvY2FsLWZvcmNlXQoKcGVybWlzc2lvbnM6CiAgY29udGVudHM6IHJlYWQKICBhY3Rpb25zOiByZWFkCgpjb25jdXJyZW5jeToKICBncm91cDogY291aS1idWlsZC0ke3sgZ2l0aHViLnJlZiB9fQogIGNhbmNlbC1pbi1wcm9ncmVzczogdHJ1ZQoKam9iczoKICBidWlsZDoKICAgIG5hbWU6IEJ1aWxkIHNpZ25lZCBzdGFuZGFyZCBhcm02NCBBUEsKICAgIHJ1bnMtb246IHVidW50dS1sYXRlc3QKICAgIHRpbWVvdXQtbWludXRlczogOTAKCiAgICBzdGVwczoKICAgICAgLSBuYW1lOiBDaGVja291dAogICAgICAgIHVzZXM6IGFjdGlvbnMvY2hlY2tvdXRAMTFkNTk2MGEzMjY3NTBkNTgzODA3OGUzNmNmMzhiODVhZjY3NzI2MiAjIHY0CgogICAgICAtIG5hbWU6IFNldCB1cCBKYXZhIDE3CiAgICAgICAgdXNlczogYWN0aW9ucy9zZXR1cC1qYXZhQGNmMjc3YzYwZWIyNTQ2NzAzNzg4OTg0MWVmZGI3MjU1MWYwNmY2YzMgIyB2NAogICAgICAgIHdpdGg6CiAgICAgICAgICBkaXN0cmlidXRpb246IHRlbXVyaW4KICAgICAgICAgIGphdmEtdmVyc2lvbjogJzE3JwoKICAgICAgLSBuYW1lOiBTZXQgdXAgQW5kcm9pZCBTREsgJiBOREsKICAgICAgICB1c2VzOiBhbmRyb2lkLWFjdGlvbnMvc2V0dXAtYW5kcm9pZEA5ZmM2YzRlOTA2OWJmOGQzZDEwYjIyMDRiMWZiOGY2ZWY3MDY1NDA3ICMgdjMKICAgICAgICB3aXRoOgogICAgICAgICAgcGFja2FnZXM6IHBsYXRmb3JtLXRvb2xzCgogICAgICAtIG5hbWU6IEluc3RhbGwgQW5kcm9pZCBTREsgcGFja2FnZXMKICAgICAgICBydW46IHwKICAgICAgICAgIHNka21hbmFnZXIgLS1pbnN0YWxsIFwKICAgICAgICAgICAgImNtZGxpbmUtdG9vbHM7bGF0ZXN0IiBcCiAgICAgICAgICAgICJwbGF0Zm9ybXM7YW5kcm9pZC0zNiIgXAogICAgICAgICAgICAiYnVpbGQtdG9vbHM7MzYuMC4wIiBcCiAgICAgICAgICAgICJuZGs7MjguMi4xMzY3NjM1OCIgXAogICAgICAgICAgICAiY21ha2U7My4yMi4xIgoKICAgICAgLSBuYW1lOiBTZXQgdXAgRmx1dHRlcgogICAgICAgIHVzZXM6IHN1Ym9zaXRvL2ZsdXR0ZXItYWN0aW9uQDFhNDQ5NDQ0YzM4N2IxOTY2MjQ0YWU0ZDRmOGM2OTY0NzlhZGQwYjIgIyB2MgogICAgICAgIHdpdGg6CiAgICAgICAgICBjaGFubmVsOiBzdGFibGUKICAgICAgICAgIGNhY2hlOiB0cnVlCgogICAgICAtIG5hbWU6IENhY2hlIEdyYWRsZQogICAgICAgIHVzZXM6IGFjdGlvbnMvY2FjaGVAMDA1Nzg1MmJmYWE4OWE1Njc0NWNiYThjNzI5NjUyOWQyZmMzOTgzMCAjIHY0CiAgICAgICAgd2l0aDoKICAgICAgICAgIHBhdGg6IHwKICAgICAgICAgICAgfi8uZ3JhZGxlL2NhY2hlcwogICAgICAgICAgICB+Ly5ncmFkbGUvd3JhcHBlcgogICAgICAgICAga2V5OiBncmFkbGUtJHt7IHJ1bm5lci5vcyB9fS0ke3sgaGFzaEZpbGVzKCcqKi8qLmdyYWRsZSonLCAnKiovZ3JhZGxlLXdyYXBwZXIucHJvcGVydGllcycpIH19CiAgICAgICAgICByZXN0b3JlLWtleXM6IHwKICAgICAgICAgICAgZ3JhZGxlLSR7eyBydW5uZXIub3MgfX0tCgogICAgICAtIG5hbWU6IFJlc3RvcmUgZml4ZWQgc2lnbmluZyBrZXlzdG9yZQogICAgICAgIGVudjoKICAgICAgICAgIEtFWVNUT1JFX0I2NDogJHt7IHNlY3JldHMuQU5EUk9JRF9LRVlTVE9SRV9CNjQgfX0KICAgICAgICAgIEtFWV9BTElBUzogJHt7IHNlY3JldHMuQU5EUk9JRF9LRVlfQUxJQVMgfX0KICAgICAgICAgIFNUT1JFX1BBU1NXT1JEOiAke3sgc2VjcmV0cy5BTkRST0lEX1NUT1JFX1BBU1NXT1JEIH19CiAgICAgICAgICBLRVlfUEFTU1dPUkQ6ICR7eyBzZWNyZXRzLkFORFJPSURfS0VZX1BBU1NXT1JEIH19CiAgICAgICAgcnVuOiB8CiAgICAgICAgICBzZXQgLWV1byBwaXBlZmFpbAogICAgICAgICAgdGVzdCAtbiAiJEtFWVNUT1JFX0I2NCIgfHwgeyBlY2hvICI6OmVycm9yOjpBTkRST0lEX0tFWVNUT1JFX0I2NCBzZWNyZXQgbWlzc2luZyI7IGV4aXQgMTsgfQogICAgICAgICAgZWNobyAiJEtFWVNUT1JFX0I2NCIgfCBiYXNlNjQgLWQgPiBhbmRyb2lkL2FwcC9yZWxlYXNlLnAxMgogICAgICAgICAgY2F0ID4gYW5kcm9pZC9rZXlzdG9yZS5wcm9wZXJ0aWVzIDw8RU9GCiAgICAgICAgICBrZXlBbGlhcz0kS0VZX0FMSUFTCiAgICAgICAgICBrZXlQYXNzd29yZD0kS0VZX1BBU1NXT1JECiAgICAgICAgICBzdG9yZUZpbGU9YXBwL3JlbGVhc2UucDEyCiAgICAgICAgICBzdG9yZVBhc3N3b3JkPSRTVE9SRV9QQVNTV09SRAogICAgICAgICAgc3RvcmVUeXBlPVBLQ1MxMgogICAgICAgICAgRU9GCiAgICAgICAgICBlY2hvICJrZXlzdG9yZSByZXN0b3JlZCAoUEtDUzEyLCBhbGlhcz0kS0VZX0FMSUFTKSIKCiAgICAgIC0gbmFtZTogRmx1dHRlciBwdWIgZ2V0CiAgICAgICAgcnVuOiBmbHV0dGVyIHB1YiBnZXQKCiAgICAgIC0gbmFtZTogRmx1dHRlciBhbmFseXplCiAgICAgICAgcnVuOiBmbHV0dGVyIGFuYWx5emUgLS1uby1mYXRhbC1pbmZvcyAtLW5vLWZhdGFsLXdhcm5pbmdzCgogICAgICAtIG5hbWU6IEJ1aWxkIHJlbGVhc2UgQVBLIChsaXRlIC8gYXJtNjQtdjhhKQogICAgICAgIHJ1bjogfAogICAgICAgICAgc2V0IC1ldW8gcGlwZWZhaWwKICAgICAgICAgIGZsdXR0ZXIgYnVpbGQgYXBrIC0tcmVsZWFzZSAtLWZsYXZvciBsaXRlIC0tc3BsaXQtcGVyLWFiaSBcCiAgICAgICAgICAgIC0tdGFyZ2V0LXBsYXRmb3JtIGFuZHJvaWQtYXJtNjQKCiAgICAgIC0gbmFtZTogUmVuYW1lIGFuZCB2ZXJpZnkgQVBLCiAgICAgICAgcnVuOiB8CiAgICAgICAgICBzZXQgLWV1byBwaXBlZmFpbAogICAgICAgICAgYXBrX2Rpcj0iYnVpbGQvYXBwL291dHB1dHMvZmx1dHRlci1hcGsiCiAgICAgICAgICBzcmM9IiRhcGtfZGlyL2FwcC1hcm02NC12OGEtbGl0ZS1yZWxlYXNlLmFwayIKICAgICAgICAgIHRlc3QgLWYgIiRzcmMiIHx8IHsgZWNobyAiOjplcnJvcjo6QVBLIG5vdCBmb3VuZDogJHNyYyI7IGV4aXQgMTsgfQogICAgICAgICAgZHN0PSIkYXBrX2Rpci9NRDNNdXNpYy1zdGFuZGFyZC1hcm02NC12OGEuYXBrIgogICAgICAgICAgbXYgIiRzcmMiICIkZHN0IgogICAgICAgICAgYWFwdDI9IiRBTkRST0lEX0hPTUUvYnVpbGQtdG9vbHMvMzYuMC4wL2FhcHQyIgogICAgICAgICAgIiRhYXB0MiIgZHVtcCBiYWRnaW5nICIkZHN0IiB8IGhlYWQgLW4gNQogICAgICAgICAgYXBrc2lnbmVyPSIkQU5EUk9JRF9IT01FL2J1aWxkLXRvb2xzLzM2LjAuMC9hcGtzaWduZXIiCiAgICAgICAgICAiJGFwa3NpZ25lciIgdmVyaWZ5IC0tcHJpbnQtY2VydHMgIiRkc3QiCiAgICAgICAgICBscyAtbGggIiRkc3QiCgogICAgICAtIG5hbWU6IFVwbG9hZCBBUEsKICAgICAgICB1c2VzOiBhY3Rpb25zL3VwbG9hZC1hcnRpZmFjdEBlYTE2NWY4ZDY1YjZlNzViNTQwNDQ5ZTkyYjQ4ODZmNDM2MDdmYTAyICMgdjQKICAgICAgICB3aXRoOgogICAgICAgICAgbmFtZTogTUQzTXVzaWMtc3RhbmRhcmQtYXJtNjQtdjhhCiAgICAgICAgICBwYXRoOiBidWlsZC9hcHAvb3V0cHV0cy9mbHV0dGVyLWFway9NRDNNdXNpYy1zdGFuZGFyZC1hcm02NC12OGEuYXBrCiAgICAgICAgICBpZi1uby1maWxlcy1mb3VuZDogZXJyb3IKICAgICAgICAgIHJldGVudGlvbi1kYXlzOiAzMAo=
+name: COUI Build (standard arm64)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [rust-local-force]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: coui-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build signed standard arm64 APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK & NDK
+        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager --install \
+            "cmdline-tools;latest" \
+            "platforms;android-36" \
+            "build-tools;36.0.0" \
+            "ndk;28.2.13676358" \
+            "cmake;3.22.1"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Cache Gradle
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      - name: Restore fixed signing keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$KEYSTORE_B64" || { echo "::error::ANDROID_KEYSTORE_B64 secret missing"; exit 1; }
+          echo "$KEYSTORE_B64" | base64 -d > android/app/release.p12
+          cat > android/keystore.properties <<EOF
+          keyAlias=$KEY_ALIAS
+          keyPassword=$KEY_PASSWORD
+          storeFile=app/release.p12
+          storePassword=$STORE_PASSWORD
+          storeType=PKCS12
+          EOF
+          echo "keystore restored (PKCS12, alias=$KEY_ALIAS)"
+
+      - name: Flutter pub get
+        run: flutter pub get
+
+      - name: Flutter analyze
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Build release APK (lite / arm64-v8a)
+        run: |
+          set -euo pipefail
+          flutter build apk --release --flavor lite --split-per-abi \
+            --target-platform android-arm64
+
+      - name: Rename and verify APK
+        run: |
+          set -euo pipefail
+          apk_dir="build/app/outputs/flutter-apk"
+          src="$apk_dir/app-arm64-v8a-lite-release.apk"
+          test -f "$src" || { echo "::error::APK not found: $src"; exit 1; }
+          dst="$apk_dir/MD3Music-standard-arm64-v8a.apk"
+          mv "$src" "$dst"
+          aapt2="$ANDROID_HOME/build-tools/36.0.0/aapt2"
+          "$aapt2" dump badging "$dst" | head -n 5
+          apksigner="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          "$apksigner" verify --print-certs "$dst"
+          ls -lh "$dst"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: MD3Music-standard-arm64-v8a
+          path: build/app/outputs/flutter-apk/MD3Music-standard-arm64-v8a.apk
+          if-no-files-found: error
+          retention-days: 30
