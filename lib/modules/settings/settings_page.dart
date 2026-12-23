@@ -131,6 +131,7 @@ import 'settings_search_index.g.dart';
 import '../update/windows_update_dialog.dart';
 import '../update/windows_update_service.dart';
 import '../../coui/account_backup_page.dart';
+import '../../coui/update_page.dart';
 
 /// CI compile-time version injection via --dart-define=APP_VERSION=X
 /// Fallback display when runtime PackageInfo read fails.
@@ -4070,6 +4071,14 @@ class _SettingsPageState extends State<SettingsPage>
           subtitle: const Text('卸载重装前导出，装好后恢复登录态'),
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(builder: (_) => const AccountBackupPage()),
+          ),
+        ),
+        ListTile(
+          leading: const Icon(Icons.system_update_rounded),
+          title: const Text('软件更新'),
+          subtitle: const Text('检查新版本并直接下载安装'),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const UpdatePage()),
           ),
         ),
         // 液态玻璃外观：Android 手机版与 Windows 桌面版显示（TV 不出现）。
@@ -9098,10 +9107,13 @@ class _SettingsPageState extends State<SettingsPage>
           colorScheme: colorScheme,
           title: 'Apple Music',
           subtitle: '模糊封面 + 逐字歌词',
-          isSelected: _useAmStylePlayer,
+          isSelected: _useAmStylePlayer && !_useCouiStyle,
           onTap: () {
             AppHaptics.lightImpact(HapticCategory.control);
-            setState(() => _useAmStylePlayer = true);
+            setState(() {
+              _useAmStylePlayer = true;
+              _useCouiStyle = false;
+            });
             context.read<ThemeProvider>().setUseAmStylePlayer(true);
           },
           preview: _SettingsAmStylePreview(colorScheme: colorScheme),
@@ -9114,10 +9126,13 @@ class _SettingsPageState extends State<SettingsPage>
           isSelected: _useCouiStyle,
           onTap: () {
             AppHaptics.lightImpact(HapticCategory.control);
-            setState(() => _useCouiStyle = true);
+            setState(() {
+              _useCouiStyle = true;
+              _useAmStylePlayer = false;
+            });
             context.read<ThemeProvider>().setUseCouiStyle(true);
           },
-          preview: _SettingsMd3StylePreview(colorScheme: colorScheme),
+          preview: _SettingsCouiStylePreview(colorScheme: colorScheme),
         ),
       ],
     );
@@ -9429,6 +9444,86 @@ class _DesktopShortcutPanel extends StatelessWidget {
 // ─────────────────────────────────────────────────────────────────────
 
 /// MD3Music 风格播放器预览：简洁的 Material 3 卡片布局。
+class _SettingsCouiStylePreview extends StatelessWidget {
+  const _SettingsCouiStylePreview({required this.colorScheme});
+
+  final ColorScheme colorScheme;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: colorScheme.surface,
+      child: Column(
+        children: [
+          Container(
+            height: 28,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: BoxDecoration(
+              color: colorScheme.primary.withValues(alpha: 0.10),
+              border: Border(
+                bottom: BorderSide(
+                  color: Colors.white.withValues(alpha: 0.38),
+                  width: 1,
+                ),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.keyboard_arrow_down, size: 14, color: colorScheme.onSurfaceVariant),
+                const Spacer(),
+                Icon(Icons.more_horiz, size: 12, color: colorScheme.onSurfaceVariant),
+              ],
+            ),
+          ),
+          Expanded(
+            child: Center(
+              child: Container(
+                width: 62,
+                height: 62,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(18),
+                  gradient: LinearGradient(
+                    colors: [
+                      colorScheme.primary.withValues(alpha: 0.42),
+                      colorScheme.tertiary.withValues(alpha: 0.30),
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.65), width: 1.4),
+                ),
+                child: Icon(Icons.music_note, size: 28, color: colorScheme.onSurface),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+            child: Container(
+              height: 20,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.62),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.45)),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.skip_previous, size: 10, color: colorScheme.onSurface),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Icon(Icons.play_arrow, size: 12, color: colorScheme.primary),
+                  ),
+                  Icon(Icons.skip_next, size: 10, color: colorScheme.onSurface),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _SettingsMd3StylePreview extends StatelessWidget {
   final ColorScheme colorScheme;
 

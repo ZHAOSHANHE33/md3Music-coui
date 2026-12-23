@@ -161,6 +161,7 @@ import 'providers/car_mode_provider.dart';
 import 'providers/listen_together_provider.dart';
 import 'services/kugou_server.dart';
 import 'widgets/dlna_casting_overlay.dart';
+import 'coui/coui_effects.dart';
 import 'coui/coui_theme.dart';
 
 /// 形态交棒取证日志的生效档（debug + profile）。
@@ -974,6 +975,9 @@ class _AppViewState extends State<_AppView> {
       themeAnimationCurve: Curves.easeInOut,
       // 根据主题设置系统导航栏颜色
       builder: (context, child) {
+        // COUI 凝光氛围层：全局轮廓反光 + 跟手柔光，IgnorePointer 不挡交互；
+        // 关闭 COUI 主题时原样返回，上游行为不变。
+        child = CouiAmbientOverlay(child: child!);
         // 全局「显示大小」：整个 App 唯一的缩放点，页面侧一律直接写 dp。
         // 包在最外层，所以背景层、Navigator（全部路由）、Overlay（对话框 /
         // 底部弹层 / 菜单）、DLNA 与拖拽覆盖层都在作用域内。

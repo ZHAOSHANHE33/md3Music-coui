@@ -1,0 +1,468 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import 'auto_update_service.dart';
+import 'coui_effects.dart';
+import 'coui_theme.dart';
+
+/// 软件更新页：样式对齐 PUIInstaller 的 OTA 页，逻辑复用 GhReleaseBoost。
+class UpdatePage extends StatefulWidget {
+  const UpdatePage({super.key});
+
+  @override
+  State<UpdatePage> createState() => _UpdatePageState();
+}
+
+class _UpdatePageState extends State<UpdatePage> {
+  String _currentVersion = '…';
+  bool _loading = true;
+  bool _checking = false;
+  UpdateRelease? _release;
+  String? _failureReason;
+  bool _downloading = false;
+  int _progress = 0;
+  String _progressSource = '';
+
+  bool get _hasUpdate => _release != null &&
+      AutoUpdateService.isNewer(_release!.version, _currentVersion);
+
+  @override
+  void initState() {
+    super.initState();
+    _init();
+  }
+
+  Future<void> _init() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      if (mounted) setState(() => _currentVersion = info.version);
+    } catch (_) {}
+    await _check();
+  }
+
+  Future<void> _check({bool force = false}) async {
+    if (_checking || _downloading) return;
+    setState(() {
+      _checking = true;
+      _loading = true;
+      _failureReason = null;
+    });
+    try {
+      final rel = await AutoUpdateService.checkLatest(force: force);
+      if (!mounted) return;
+      if (rel == null || rel.bestApk == null) {
+        setState(() => _failureReason = '最新 Release 中没有 APK 资产');
+      } else {
+        setState(() => _release = rel);
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _failureReason =
+            e.toString().replaceFirst('Exception: ', ''));
+      }
+    } finally {
+      if (mounted) setState(() {
+        _checking = false;
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _downloadAndInstall(UpdateAsset asset) async {
+    if (_downloading) return;
+    setState(() {
+      _downloading = true;
+      _progress = 0;
+      _progressSource = '';
+    });
+    try {
+      final canInstall = await AutoUpdateService.canInstall();
+      if (!canInstall && mounted) {
+        await AutoUpdateService.openInstallPermission();
+      }
+      final file = await AutoUpdateService.download(
+        asset,
+        onProgress: (percent, speed, source) {
+          if (mounted) {
+            setState(() {
+              _progress = percent;
+              _progressSource = source;
+            });
+          }
+        },
+      );
+      final ok = await AutoUpdateService.installApk(file);
+      if (mounted && !ok) {
+        _toast('已下载 APK，请手动打开安装：${file.path}');
+      }
+    } catch (e) {
+      if (mounted) {
+        _toast('下载失败：${e.toString().replaceFirst('Exception: ', '')}');
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _downloading = false;
+          _progress = 0;
+          _progressSource = '';
+        });
+      }
+    }
+  }
+
+  void _toast(String msg) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  }
+
+  Future<void> _openGitHub() async {
+    final uri = Uri.parse(AutoUpdateService.repoPageUrl);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
+  String get _statusText {
+    if (_loading) return '检查中…';
+    if (_failureReason != null) return '未联网';
+    return _hasUpdate ? '有可用更新' : '已是最新';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final ext = CouiThemeExtension.of(context);
+    final canDownload = _release != null && _hasUpdate && !_downloading;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('软件更新')),
+      body: Column(
+        children: [
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              children: [
+                _buildBanner(scheme, ext),
+                const SizedBox(height: 14),
+                _InfoCard(
+                  current: _currentVersion,
+                  latest: _release?.version,
+                  status: _statusText,
+                  contourAlpha: ext.contourAlpha,
+                ),
+                if (_failureReason == null) ...[
+                  const SizedBox(height: 14),
+                  _buildNotesCard(scheme),
+                ] else ...[
+                  const SizedBox(height: 12),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Text(
+                      _failureReason!,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                    ),
+                  ),
+                ],
+                if (_downloading && _progressSource.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    '下载源：$_progressSource',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+                const SizedBox(height: 20),
+              ],
+            ),
+          ),
+          _buildActions(scheme, ext, canDownload),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBanner(ColorScheme scheme, CouiThemeExtension ext) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(24),
+      child: AspectRatio(
+        aspectRatio: 2,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: ext.isDark
+                  ? [
+                      const Color(0xFF2B3F6B),
+                      const Color(0xFF1D2C4D),
+                      scheme.primary.withValues(alpha: 0.55),
+                    ]
+                  : [
+                      const Color(0xFFE9F3D8),
+                      const Color(0xFFCFE9C2),
+                      const Color(0xFFB8DCAE),
+                    ],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+          ),
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: CustomPaint(
+                  painter: _BannerGlowPainter(
+                    alpha: ext.contourAlpha,
+                    dark: ext.isDark,
+                  ),
+                ),
+              ),
+              Align(
+                alignment: Alignment.bottomLeft,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(22, 0, 22, 20),
+                  child: Text(
+                    'MD3Music COUI',
+                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: ext.isDark ? Colors.white : const Color(0xFF22262B),
+                        ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildNotesCard(ColorScheme scheme) {
+    final notes = _release?.notes.trim() ?? '';
+    return CouiGlassContainer(
+      radius: 24,
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            _hasUpdate ? '更新日志' : '当前版本日志',
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: scheme.onSurface,
+                ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            notes.isEmpty ? '该版本没有填写更新说明' : notes,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  height: 1.55,
+                ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActions(ColorScheme scheme, CouiThemeExtension ext, bool canDownload) {
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 18),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            _CircleAction(
+              label: _checking ? '检查中…' : '检查更新',
+              icon: Icons.refresh_rounded,
+              filled: true,
+              enabled: !_checking && !_downloading,
+              contourAlpha: ext.contourAlpha,
+              onTap: () => _check(force: true),
+            ),
+            const SizedBox(width: 40),
+            _CircleAction(
+              label: _downloading ? '$_progress%' : '下载更新',
+              icon: Icons.download_rounded,
+              filled: _downloading,
+              enabled: canDownload,
+              contourAlpha: ext.contourAlpha,
+              onTap: () {
+                final asset = _release?.bestApk;
+                if (asset != null) _downloadAndInstall(asset);
+              },
+            ),
+            const SizedBox(width: 40),
+            _CircleAction(
+              label: 'GitHub',
+              icon: Icons.code_rounded,
+              filled: false,
+              enabled: true,
+              contourAlpha: ext.contourAlpha,
+              onTap: _openGitHub,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _InfoCard extends StatelessWidget {
+  const _InfoCard({
+    required this.current,
+    required this.latest,
+    required this.status,
+    required this.contourAlpha,
+  });
+
+  final String current;
+  final String? latest;
+  final String status;
+  final double contourAlpha;
+
+  @override
+  Widget build(BuildContext context) {
+    return CouiGlassContainer(
+      radius: 24,
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+      child: Column(
+        children: [
+          _row(context, '当前版本', current),
+          _divider(contourAlpha),
+          if (latest != null) ...[
+            _row(context, '最新版本', latest!),
+            _divider(contourAlpha),
+          ],
+          _row(context, '状态', status),
+        ],
+      ),
+    );
+  }
+
+  Widget _row(BuildContext context, String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 15),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: Theme.of(context).textTheme.bodyMedium),
+          Text(value, style: Theme.of(context).textTheme.bodyMedium),
+        ],
+      ),
+    );
+  }
+
+  Widget _divider(double alpha) => Divider(
+        height: 1,
+        color: Colors.white.withValues(alpha: alpha * 0.35),
+      );
+}
+
+class _CircleAction extends StatelessWidget {
+  const _CircleAction({
+    required this.label,
+    required this.icon,
+    required this.filled,
+    required this.enabled,
+    required this.contourAlpha,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool filled;
+  final bool enabled;
+  final double contourAlpha;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        CouiSpotlight(
+          radius: 32,
+          enabled: enabled,
+          child: GestureDetector(
+            onTap: enabled ? onTap : null,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              width: 62,
+              height: 62,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: !enabled
+                    ? scheme.surfaceContainerHighest.withValues(alpha: 0.6)
+                    : filled
+                        ? scheme.primary.withValues(alpha: 0.28)
+                        : scheme.surfaceContainerLow.withValues(alpha: 0.72),
+                border: Border.all(
+                  color: enabled
+                      ? Colors.white.withValues(alpha: contourAlpha)
+                      : Colors.transparent,
+                  width: 1.4,
+                ),
+              ),
+              child: Icon(
+                icon,
+                size: 26,
+                color: enabled
+                    ? (filled ? scheme.primary : scheme.onSurface)
+                    : scheme.onSurfaceVariant.withValues(alpha: 0.5),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          label,
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: enabled ? scheme.onSurface : scheme.onSurfaceVariant,
+              ),
+        ),
+      ],
+    );
+  }
+}
+
+class _BannerGlowPainter extends CustomPainter {
+  const _BannerGlowPainter({required this.alpha, required this.dark});
+
+  final double alpha;
+  final bool dark;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Path()
+      ..moveTo(0, size.height * 0.22)
+      ..quadraticBezierTo(size.width * 0.48, size.height * 0.62,
+          size.width, size.height * 0.08)
+      ..lineTo(size.width, 0)
+      ..lineTo(0, 0)
+      ..close();
+    canvas.drawPath(
+      p,
+      Paint()
+        ..shader = LinearGradient(
+          colors: [
+            Colors.white.withValues(alpha: alpha * (dark ? 0.35 : 0.65)),
+            Colors.transparent,
+          ],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ).createShader(Offset.zero & size),
+    );
+    canvas.drawPath(
+      p,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = Colors.white.withValues(alpha: alpha * 0.8),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _BannerGlowPainter old) =>
+      old.alpha != alpha || old.dark != dark;
+}

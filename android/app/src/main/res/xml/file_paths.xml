@@ -3,4 +3,6 @@
      本地音乐文件可能位于任意目录（Download / Music / 自定义目录等）。 -->
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <external-path name="external" path="."/>
+    <!-- COUI 自更新 APK 保存在应用私有 files/updates 下 -->
+    <files-path name="coui_files" path="."/>
 </paths>

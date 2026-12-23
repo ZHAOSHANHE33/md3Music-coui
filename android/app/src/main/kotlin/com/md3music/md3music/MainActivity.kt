@@ -37,6 +37,7 @@ import io.flutter.embedding.engine.FlutterEngineCache
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import androidx.core.app.NotificationCompat
+import androidx.core.content.FileProvider
 import com.md3music.md3music.AudioPlaybackService
 import com.md3music.md3music.FloatingLyricService
 import java.io.File
@@ -629,6 +630,41 @@ class MainActivity : FlutterActivity() {
             firstFrameListener = listener
             flutterEngine.renderer.addIsDisplayingFlutterUiListener(listener)
         }
+
+        // COUI 自更新通道：未知来源安装权限检查 / 引导 / FileProvider 安装
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.md3music.md3music/coui_updater")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "canInstall" -> result.success(packageManager.canRequestPackageInstalls())
+                    "openInstallPermission" -> {
+                        runCatching {
+                            startActivity(Intent(
+                                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                Uri.parse("package:$packageName")
+                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            result.success(true)
+                        }.onFailure { result.success(false) }
+                    }
+                    "install" -> {
+                        val path = call.argument<String>("path")
+                        val ok = runCatching {
+                            val file = File(path ?: return@runCatching false)
+                            if (!file.exists()) return@runCatching false
+                            val uri = FileProvider.getUriForFile(
+                                this, "$packageName.fileprovider", file
+                            )
+                            startActivity(Intent(Intent.ACTION_VIEW).apply {
+                                setDataAndType(uri, "application/vnd.android.package-archive")
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            })
+                            true
+                        }.getOrDefault(false)
+                        result.success(ok)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
 
         // 渲染引擎通道：设置页展示当前构建引擎（构建期 flavor 决定，运行时不可切换）
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.md3music.md3music/render_engine")

@@ -255,3 +255,141 @@ class _CouiSpotlightPainter extends CustomPainter {
       oldDelegate.alpha != alpha ||
       oldDelegate.radius != radius;
 }
+
+/// 全局凝光氛围层：顶部/底部轮廓反光 + 跟手柔光。
+/// 直接叠在 MaterialApp 之上，IgnorePointer 不消费任何手势；
+/// 关闭 COUI 主题时原样返回 child，零副作用。
+class CouiAmbientOverlay extends StatefulWidget {
+  const CouiAmbientOverlay({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<CouiAmbientOverlay> createState() => _CouiAmbientOverlayState();
+}
+
+class _CouiAmbientOverlayState extends State<CouiAmbientOverlay>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  Offset? _globalPos;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 320),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _update(Offset? pos) {
+    setState(() => _globalPos = pos);
+    if (pos != null) {
+      _controller.forward();
+    } else {
+      _controller.reverse();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ext = CouiThemeExtension.of(context);
+    if (!ext.enabled) return widget.child;
+    return Listener(
+      onPointerDown: (e) => _update(e.position),
+      onPointerMove: (e) => _update(e.position),
+      onPointerUp: (_) => _update(null),
+      onPointerCancel: (_) => _update(null),
+      child: Stack(
+        children: [
+          widget.child,
+          Positioned.fill(
+            child: IgnorePointer(
+              child: AnimatedBuilder(
+                animation: _controller,
+                builder: (context, _) => CustomPaint(
+                  painter: _CouiAmbientPainter(
+                    spotlight: _globalPos,
+                    intensity: 0.10 * _controller.value,
+                    contourAlpha: ext.contourAlpha,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CouiAmbientPainter extends CustomPainter {
+  const _CouiAmbientPainter({
+    required this.spotlight,
+    required this.intensity,
+    required this.contourAlpha,
+  });
+
+  final Offset? spotlight;
+  final double intensity;
+  final double contourAlpha;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    // 顶部凝光轮廓反光（极淡，不遮挡内容）
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, size.width, 42),
+      Paint()
+        ..shader = LinearGradient(
+          colors: [
+            Colors.white.withValues(alpha: contourAlpha * 0.28),
+            Colors.transparent,
+          ],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ).createShader(Rect.fromLTWH(0, 0, size.width, 42)),
+    );
+    // 底部轮廓反光
+    canvas.drawRect(
+      Rect.fromLTWH(0, size.height - 28, size.width, 28),
+      Paint()
+        ..shader = LinearGradient(
+          colors: [
+            Colors.transparent,
+            Colors.white.withValues(alpha: contourAlpha * 0.16),
+          ],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ).createShader(Rect.fromLTWH(0, size.height - 28, size.width, 28)),
+    );
+    final pos = spotlight;
+    if (pos == null || intensity <= 0.001) return;
+    final local = Offset(pos.dx - rect.left, pos.dy - rect.top);
+    const r = 190.0;
+    canvas.drawCircle(
+      local,
+      r,
+      Paint()
+        ..blendMode = BlendMode.softLight
+        ..shader = RadialGradient(
+          colors: [
+            Colors.white.withValues(alpha: intensity),
+            Colors.transparent,
+          ],
+        ).createShader(Rect.fromCircle(center: local, radius: r)),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _CouiAmbientPainter old) =>
+      old.spotlight != spotlight ||
+      old.intensity != intensity ||
+      old.contourAlpha != contourAlpha;
+}
