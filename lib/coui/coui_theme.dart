@@ -60,8 +60,8 @@ class CouiThemeExtension extends ThemeExtension<CouiThemeExtension> {
       blurSigma: isDark ? 22 : 18,
       contourAlpha: isDark ? 0.26 : 0.42,
       spotlightEnabled: true,
-      materialMixAlpha: isDark ? 0.14 : 0.07,
-      materialBlendAlpha: isDark ? 0.05 : 0.03,
+      materialMixAlpha: isDark ? 0.10 : 0.045,
+      materialBlendAlpha: isDark ? 0.04 : 0.02,
       motionDuration: const Duration(milliseconds: 240),
     );
   }
@@ -214,11 +214,45 @@ class CouiSquircleBorder extends ShapeBorder {
       );
 }
 
+/// 生成 COUI 的干净表面色阶：保留色相、压低彩度、拉开明度。
+///
+/// 浅色：纸面接近纯白（L 0.978 → 0.93），彩度只留 0.12~0.22，避免灰粉/灰土；
+/// 深色：近黑蓝墨底（L 0.07 → 0.185），彩度 0.10~0.20，避免浑浊棕。
+ColorScheme _couiCleanScheme(ColorScheme base, {required bool isDark}) {
+  final hue = HSLColor.fromColor(base.surface).hue;
+  Color tone(double saturation, double lightness) =>
+      HSLColor.fromAHSL(1, hue, saturation, lightness).toColor();
+  if (!isDark) {
+    return base.copyWith(
+      surface: tone(0.14, 0.978),
+      surfaceContainerLowest: tone(0.08, 0.992),
+      surfaceContainerLow: tone(0.16, 0.966),
+      surfaceContainer: tone(0.20, 0.952),
+      surfaceContainerHigh: tone(0.22, 0.936),
+      surfaceContainerHighest: tone(0.24, 0.920),
+      surfaceTint: Colors.transparent,
+    );
+  }
+  return base.copyWith(
+    surface: tone(0.12, 0.075),
+    surfaceContainerLowest: tone(0.10, 0.045),
+    surfaceContainerLow: tone(0.14, 0.095),
+    surfaceContainer: tone(0.16, 0.115),
+    surfaceContainerHigh: tone(0.18, 0.145),
+    surfaceContainerHighest: tone(0.20, 0.185),
+    surfaceTint: Colors.transparent,
+  );
+}
+
 /// 把 COUI 凝光主题挂到上游 ThemeData 上；关闭时原样返回，零侵入。
 ThemeData couiApply(ThemeData base, {required bool enabled, required bool isDark}) {
   if (!enabled) return base;
+  // 「取色不脏」：种子色（壁纸 / 封面）生成的 M3 表面带一层灰调粉/土色，
+  // 大面积铺开后显脏。COUI 只清洗**表面色阶**：保留主色/辅色的鲜活度，
+  // 把 surface 系列收敛为「近白纸面 + 极低彩度同色相」，深色同理提纯。
+  final cleanScheme = _couiCleanScheme(base.colorScheme, isDark: isDark);
   final ext = CouiThemeExtension.fromColorScheme(
-    base.colorScheme,
+    cleanScheme,
     enabled: true,
     isDark: isDark,
   );
@@ -232,7 +266,7 @@ ThemeData couiApply(ThemeData base, {required bool enabled, required bool isDark
     weight: 2.4,
     contourAlpha: ext.contourAlpha,
   );
-  final surface = ext.materialColor(base.colorScheme);
+  final surface = ext.materialColor(cleanScheme);
 
   // 保留上游已有扩展（不要只塞 [ext] 覆盖掉它们），仅替换同名旧项。
   // 列表类型直接沿用 base.extensions.values 的推断结果，避免手写
@@ -242,6 +276,11 @@ ThemeData couiApply(ThemeData base, {required bool enabled, required bool isDark
   mergedExtensions.add(ext);
 
   return base.copyWith(
+    colorScheme: cleanScheme,
+    // 上游 _buildTheme 显式写了 scaffoldBackgroundColor/canvasColor，
+    // copyWith 只换 colorScheme 覆盖不到，这里同步成清洗后的表面色。
+    scaffoldBackgroundColor: cleanScheme.surface,
+    canvasColor: cleanScheme.surface,
     extensions: mergedExtensions,
     cardTheme: (base.cardTheme ?? const CardThemeData()).copyWith(
       color: surface.withValues(alpha: isDark ? 0.72 : 0.78),
