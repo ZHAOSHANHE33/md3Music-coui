@@ -2,6 +2,11 @@ name: COUI Build (standard arm64)
 
 on:
   workflow_dispatch:
+    inputs:
+      release:
+        description: '作为正式版发布（tag=vX.Y.Z，不带 -rc、非 prerelease，说明取 .github/coui-changelog.md）'
+        type: boolean
+        default: false
   push:
     branches: [rust-local-force]
 
@@ -84,20 +89,37 @@ jobs:
       - name: Flutter analyze
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
-      # 在编译前先定下「下一个 -rc.N」与对应 build 号：
-      # - tag 由这里统一产出，发布步骤直接用，避免重复构建时撞 tag；
-      # - build 号逐 RC 递增（pubspec 的 +60 起），写进 Release 说明里的
-      #   `<!-- coui:build=N -->`，App 内自更新据此精确判断是否比已装的更新。
+      # 在编译前先定下「下一个版本 tag」与对应 build 号：
+      # - 默认（push / 不带 release 输入）：发下一个 -rc.N，build 逐 RC 递增；
+      # - workflow_dispatch 且 inputs.release=true：发正式版 vX.Y.Z（不带 -rc、非
+      #   prerelease），build 取 base + rc 数量，且一律保证大于历史已发布的最大
+      #   build（从已发布 Release 说明里的 `<!-- coui:build=N -->` 汇总）；
+      # - build 号写进 Release 说明里的 `<!-- coui:build=N -->`，App 内自更新据此
+      #   精确判断是否比已装的更新（同一 versionName 的正式版也靠它压过 rc.N）。
       - name: Resolve next release tag and build number
         id: ver
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_INPUT: ${{ github.event.inputs.release }}
         run: |
           set -euo pipefail
           line="$(grep -m1 '^version:' pubspec.yaml | sed 's/^version:[[:space:]]*//' | tr -d '[:space:]')"
           name="${line%%+*}"
           base="${line##*+}"
           [ -n "$base" ] || base=1
+          is_release="${RELEASE_INPUT:-false}"
+          if [ "$is_release" = "true" ]; then is_release="true"; else is_release="false"; fi
+
+          # 历史已发布的最大 build（正式版 + rc 都算），保证 build 严格单调递增
+          published_max=0
+          bodies="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[].body' 2>/dev/null || true)"
+          for b in $(printf '%s\n' "$bodies" | grep -o 'coui:build=[0-9]*' | cut -d= -f2 || true); do
+            case "$b" in
+              ''|*[!0-9]*) ;;
+              *) if [ "$b" -gt "$published_max" ]; then published_max="$b"; fi ;;
+            esac
+          done
+
           prefix="v${name}-rc."
           maxn=0
           for t in $(gh api --paginate "repos/${GITHUB_REPOSITORY}/tags?per_page=100" --jq '.[].name' 2>/dev/null || true); do
@@ -111,12 +133,27 @@ jobs:
                 ;;
             esac
           done
-          n=$((maxn + 1))
-          build=$((base + n - 1))
+
+          if [ "$is_release" = "true" ]; then
+            # 正式版：同名正式版已存在则直接失败，避免重复发布（先升 pubspec 版本号）
+            if gh release view "v${name}" >/dev/null 2>&1; then
+              echo "::error::正式版 v${name} 已存在，请先把 pubspec.yaml 升到下一个版本号"
+              exit 1
+            fi
+            tag="v${name}"
+            build=$((base + maxn))
+          else
+            n=$((maxn + 1))
+            tag="v${name}-rc.${n}"
+            build=$((base + n - 1))
+          fi
+          if [ "$build" -le "$published_max" ]; then build=$((published_max + 1)); fi
+
           echo "name=$name" >> "$GITHUB_OUTPUT"
           echo "build=$build" >> "$GITHUB_OUTPUT"
-          echo "tag=v${name}-rc.${n}" >> "$GITHUB_OUTPUT"
-          echo "Next release: v${name}-rc.${n}  build=${build}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "is_release=$is_release" >> "$GITHUB_OUTPUT"
+          echo "Next release: $tag  build=${build}  release=${is_release}  (published_max=${published_max})"
 
       - name: Build release APK (lite / arm64-v8a)
         run: |
@@ -154,20 +191,38 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.ver.outputs.tag }}
           BUILD: ${{ steps.ver.outputs.build }}
+          IS_RELEASE: ${{ steps.ver.outputs.is_release }}
         run: |
           set -euo pipefail
           apk="build/app/outputs/flutter-apk/MD3Music-standard-arm64-v8a.apk"
-          # 本 fork 的构建一律发 Pre-release（-rc.N），与正式版稳定通道隔离
           tag="$TAG"
-          if gh release view "$tag" >/dev/null 2>&1; then
-            # 并发 / 重跑兜底：同一 tag 已被占用时追加 run 号，绝不覆盖已有 Release
-            tag="${tag}-b${GITHUB_RUN_NUMBER}"
-          fi
+          mark="<!-- coui:build=${BUILD} -->"
           sha256sum "$apk" > "${apk}.sha256"
-          notes="COUI 凝光主题 · Android 16+ arm64-v8a · 固定签名可覆盖安装"
-          notes="${notes}"$'\n\n'"<!-- coui:build=${BUILD} -->"
-          gh release create "$tag" "$apk" "${apk}.sha256" \
-            --title "$tag" \
-            --notes "$notes" \
-            --prerelease
-          echo "published release: $tag (build ${BUILD})"
+          if [ "$IS_RELEASE" = "true" ]; then
+            # 正式版：tag = vX.Y.Z（不含 -rc），不带 --prerelease；说明取自仓库内
+            # .github/coui-changelog.md（发版前把本次 changelog 写进去）。
+            changelog=".github/coui-changelog.md"
+            if [ -f "$changelog" ]; then
+              notes="$(cat "$changelog")"$'\n\n'"${mark}"
+            else
+              notes="COUI 凝光主题 · Android 16+ arm64-v8a · 固定签名可覆盖安装"$'\n\n'"${mark}"
+            fi
+            gh release create "$tag" "$apk" "${apk}.sha256" \
+              --title "${tag}" \
+              --notes "$notes"
+            gh release edit "$tag" --latest
+            echo "published STABLE release: $tag (build ${BUILD})"
+          else
+            # 默认：发 Pre-release（-rc.N），与正式版稳定通道隔离
+            if gh release view "$tag" >/dev/null 2>&1; then
+              # 并发 / 重跑兜底：同一 tag 已被占用时追加 run 号，绝不覆盖已有 Release
+              tag="${tag}-b${GITHUB_RUN_NUMBER}"
+            fi
+            notes="COUI 凝光主题 · Android 16+ arm64-v8a · 固定签名可覆盖安装"
+            notes="${notes}"$'\n\n'"${mark}"
+            gh release create "$tag" "$apk" "${apk}.sha256" \
+              --title "$tag" \
+              --notes "$notes" \
+              --prerelease
+            echo "published pre-release: $tag (build ${BUILD})"
+          fi

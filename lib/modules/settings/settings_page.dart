@@ -4128,30 +4128,9 @@ class _SettingsPageState extends State<SettingsPage>
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: _showCouiGlowSheet,
             ),
-            // 壁纸取色：上游「使用系统主题色」的便捷入口 —— 发现 / 收藏 /
-            // LaunchPad / 我的等所有页面都吃同一个 ThemeData colorScheme，
-            // 打开后全站配色随系统壁纸主色变化。
-            // search: 随壁纸取色 动态取色 莫奈 壁纸 主题色 COUI
-            AppSwitchTile(
-              title: const Text('随壁纸取色'),
-              subtitle: const Text('全站配色跟随系统壁纸主色（各页面统一生效）'),
-              value: _useDynamicColor,
-              onChanged: (v) {
-                setState(() {
-                  _useDynamicColor = v;
-                  if (v) _useCoverSeedColor = false;
-                });
-                context.read<ThemeProvider>().setUseDynamicColor(v);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.backup_rounded),
-              title: const Text('登录信息导入导出'),
-              subtitle: const Text('卸载重装前导出，装好后恢复登录态'),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const AccountBackupPage()),
-              ),
-            ),
+            // 注：壁纸取色不在此重复提供 —— 与上方「主题配色 → 使用系统主题色」
+            // 是同一个开关（_useDynamicColor），两处同名不同文案只会让人困惑。
+            // 登录信息导入导出已归入「存储维护」（同属账号数据维护）。
           ],
         ),
         // 液态玻璃外观：Android 手机版与 Windows 桌面版显示（TV 不出现）。
@@ -8710,6 +8689,17 @@ class _SettingsPageState extends State<SettingsPage>
           leading: Icon(Icons.bug_report, color: colorScheme.tertiary),
           onTap: () => _showDataMigrationDialog(),
         ),
+        // COUI：登录态备份（卸载重装 / 换机时导出恢复）。属账号数据维护，
+        // 与清除缓存、数据迁移同组；不再挂在「COUI 凝光」外观分组下。
+        // search: 登录 备份 导入 导出 迁移 换机 恢复 账号
+        ListTile(
+          leading: const Icon(Icons.backup_rounded),
+          title: const Text('登录信息导入导出'),
+          subtitle: const Text('卸载重装前导出，装好后恢复登录态'),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const AccountBackupPage()),
+          ),
+        ),
       ],
     );
   }
@@ -8844,7 +8834,7 @@ class _SettingsPageState extends State<SettingsPage>
           },
         ),
         if (Platform.isAndroid) ...[
-          // search: 图标 切换 桌面图标 图标列表 图标包 主题图标 单色 深色 红底 墨绿 奶油 绿色 极简 旧版
+          // search: 图标 切换 桌面图标 图标列表 图标包 主题图标 单色 深色 红底 墨绿 奶油 绿色 极简 旧版 鲸鱼娘 大肥鱼 女仆 二次元 蓝色 动漫 可爱
           ListTile(
             title: const Text('切换图标'),
             subtitle: Text(

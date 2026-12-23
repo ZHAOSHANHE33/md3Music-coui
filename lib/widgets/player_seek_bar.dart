@@ -352,7 +352,10 @@ class _PlayerSeekBarState extends State<PlayerSeekBar>
     _waveAmp = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 250),
-      value: widget.md3Style && widget.waveEnabled && widget.isPlaying
+      value:
+          (widget.md3Style || widget.couiStyle) &&
+              widget.waveEnabled &&
+              widget.isPlaying
           ? 1.0
           : 0.0,
     );
@@ -387,10 +390,11 @@ class _PlayerSeekBarState extends State<PlayerSeekBar>
     if (oldWidget.isPlaying != widget.isPlaying) {
       _syncTint();
     }
-    // 起波的三个输入（播放中 / MD3 皮肤 / 波浪开关）任一变化都要重算：
+    // 起波的输入（播放中 / MD3 或 COUI 皮肤 / 波浪开关）任一变化都要重算：
     // 只在 isPlaying 变化时同步的话，播放中切开关会一直停在旧形态。
     if (oldWidget.isPlaying != widget.isPlaying ||
         oldWidget.md3Style != widget.md3Style ||
+        oldWidget.couiStyle != widget.couiStyle ||
         oldWidget.waveEnabled != widget.waveEnabled) {
       _syncWave();
     }
@@ -483,7 +487,7 @@ class _PlayerSeekBarState extends State<PlayerSeekBar>
   /// 挂起时直接钉 0，不占共享节拍也不留跑不完的 ticker）。
   void _syncWave() {
     final shouldWave =
-        widget.md3Style &&
+        (widget.md3Style || widget.couiStyle) &&
         widget.waveEnabled &&
         widget.isPlaying &&
         widget.visible &&
@@ -1105,6 +1109,9 @@ class _SeekBarPainter extends CustomPainter {
   static const double _waveLength = 26;
   static const double _waveAmplitude = 2;
 
+  /// COUI 凝光胶囊（6dp 粗）的波峰振幅：比 MD3 细轨道略大一点，起伏才读得出来
+  static const double _couiWaveAmplitude = 2.4;
+
   /// 高潮段被播放头掠过后，尾部的消隐拖尾长度（px）
   static const double _climaxFadeLength = 40;
 
@@ -1112,6 +1119,10 @@ class _SeekBarPainter extends CustomPainter {
   static const double _taperLength = 14;
 
   /// COUI 凝光胶囊：已播段主色渐变 + 外发光，拖动时圆点放大并带光晕。
+  ///
+  /// 播放中（[waveT] > 0）已播段沿正弦波起伏（波长 / 振幅 / 末端收拢与 MD3 皮肤
+  /// 同几何，由共享 60fps 节拍推进 [phase]）：胶囊变粗后不再画静态填充，而是把
+  /// 主色渐变描在波浪路径上（圆头圆角）；暂停 / 拖动时 250ms 内收敛回直胶囊。
   void _paintCoui(Canvas canvas, Size size) {
     final w = size.width;
     if (w <= 0) return;
@@ -1132,32 +1143,72 @@ class _SeekBarPainter extends CustomPainter {
         0, cy - r, activeEnd, cy + r, Radius.circular(r));
     final light = Color.lerp(primary, Colors.white, 0.55)!;
     final deep = Color.lerp(primary, Colors.black, 0.14)!;
-    final activePaint = Paint()
-      ..shader = ui.Gradient.linear(
-        Offset(0, cy - r),
-        Offset(activeEnd, cy + r),
-        [Color.lerp(primary, Colors.white, 0.62)!, primary, deep],
-        const [0.0, 0.5, 1.0],
+    final activeShader = ui.Gradient.linear(
+      Offset(0, cy - r),
+      Offset(activeEnd, cy + r),
+      [Color.lerp(primary, Colors.white, 0.62)!, primary, deep],
+      const [0.0, 0.5, 1.0],
+    );
+
+    // 波浪：播放中已播段随节拍起伏；振幅略大于 MD3 细轨道，配合 6dp 胶囊
+    final amp = _couiWaveAmplitude * waveT;
+    if (amp >= 0.2 && activeEnd >= trackH * 2) {
+      final path = Path();
+      bool first = true;
+      for (double x = 0; x <= activeEnd; x += 2) {
+        final taper = ((activeEnd - x) / _taperLength).clamp(0.0, 1.0);
+        final y =
+            cy +
+            amp * taper * math.sin((x / _waveLength + phase) * 2 * math.pi);
+        if (first) {
+          path.moveTo(x, y);
+          first = false;
+        } else {
+          path.lineTo(x, y);
+        }
+      }
+      // 外发光：同一条波浪路径的柔和主色光晕
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = primary.withValues(alpha: 0.42 + 0.18 * expandT)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = trackH + 1.5
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..maskFilter = ui.MaskFilter.blur(ui.BlurStyle.normal, 7 + 3 * expandT),
       );
-    // 外发光（已播段）：柔和主色光晕，拖动态更亮
-    canvas.save();
-    canvas.drawRRect(
-      rrActive,
-      Paint()
-        ..color = primary.withValues(alpha: 0.42 + 0.18 * expandT)
-        ..maskFilter = ui.MaskFilter.blur(ui.BlurStyle.normal, 7 + 3 * expandT),
-    );
-    canvas.restore();
-    // 已播段填充
-    canvas.drawRRect(rrActive, activePaint);
-    // 顶部高光（一条细亮线）
-    canvas.save();
-    canvas.clipRRect(rrActive);
-    canvas.drawRect(
-      Rect.fromLTRB(0, cy - r, activeEnd, cy - r + 1.4),
-      Paint()..color = Colors.white.withValues(alpha: 0.30),
-    );
-    canvas.restore();
+      // 实体：主色渐变描边（圆头圆角，末端收拢自然接回中线）
+      canvas.drawPath(
+        path,
+        Paint()
+          ..shader = activeShader
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = trackH
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round,
+      );
+    } else {
+      // 外发光（已播段）：柔和主色光晕，拖动态更亮
+      canvas.save();
+      canvas.drawRRect(
+        rrActive,
+        Paint()
+          ..color = primary.withValues(alpha: 0.42 + 0.18 * expandT)
+          ..maskFilter = ui.MaskFilter.blur(ui.BlurStyle.normal, 7 + 3 * expandT),
+      );
+      canvas.restore();
+      // 已播段填充
+      canvas.drawRRect(rrActive, Paint()..shader = activeShader);
+      // 顶部高光（一条细亮线）
+      canvas.save();
+      canvas.clipRRect(rrActive);
+      canvas.drawRect(
+        Rect.fromLTRB(0, cy - r, activeEnd, cy - r + 1.4),
+        Paint()..color = Colors.white.withValues(alpha: 0.30),
+      );
+      canvas.restore();
+    }
 
     // 圆点：常态 5.5dp，拖动/按下放大到 8dp；白芯 + 主色光晕
     final thumbR = lerpDouble(5.5, 8.0, expandT)!;
@@ -1397,5 +1448,7 @@ class _SeekBarPainter extends CustomPainter {
       old.waveT != waveT ||
       old.tickMarks != tickMarks ||
       old.durationMs != durationMs ||
-      old.tickColor != tickColor;
+      old.tickColor != tickColor ||
+      old.couiStyle != couiStyle ||
+      old.couiPrimary != couiPrimary;
 }

@@ -115,13 +115,15 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      # 10. 把 Windows 便携版挂到最新 Pre-release（与 Android APK 同页下载）
-      - name: Attach Windows zip to latest pre-release
+      # 10. 把 Windows 便携版挂到最新 Release（与 Android APK 同页下载）
+      #     优先挂到最新「正式版」（非 prerelease）；还没有正式版时退回最新 Pre-release
+      - name: Attach Windows zip to latest release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = gh release list --limit 10 --json tagName,isPrerelease --jq '[.[] | select(.isPrerelease == true) | .tagName] | first'
+          $tag = gh release list --limit 20 --json tagName,isPrerelease --jq '[.[] | select(.isPrerelease == false) | .tagName] | first'
+          if (-not $tag) { $tag = gh release list --limit 20 --json tagName,isPrerelease --jq '[.[] | select(.isPrerelease == true) | .tagName] | first' }
           if (-not $tag) { $tag = gh release view --json tagName --jq '.tagName' }
           if (-not $tag) { throw '没有可用的 Release' }
           Get-ChildItem md3music-windows-*.zip | ForEach-Object {

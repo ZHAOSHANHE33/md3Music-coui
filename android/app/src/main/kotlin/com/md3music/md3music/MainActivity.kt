@@ -148,6 +148,7 @@ class MainActivity : FlutterActivity() {
             "minimal_red_note" to "LauncherMinimalRedNoteIcon",
             "ink_note" to "LauncherInkNoteIcon",
             "minimal_green_note" to "LauncherMinimalGreenNoteIcon",
+            "whale_maid" to "LauncherWhaleMaidIcon",
         )
 
         // 静态引用：让 Service 也能调用 MethodChannel（无 FlutterEngine 缓存时走这里）

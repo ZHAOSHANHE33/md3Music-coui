@@ -87,6 +87,14 @@ class AppIconService {
       previewAsset: 'assets/images/app_icon_minimal_green_note.webp',
       source: 'Yidileidewendu',
     ),
+    // COUI 凝光（本 fork 自制）：大肥鱼 / 鲸鱼娘女仆，浅天蓝渐变底 + 凝光高光。
+    AppIconVariant(
+      mode: 'whale_maid',
+      label: '鲸鱼娘图标（大肥鱼女仆）',
+      shortLabel: '鲸鱼娘',
+      previewAsset: 'assets/images/app_icon_whale_maid.webp',
+      source: 'COUI 凝光',
+    ),
   ];
 
   /// 按模式查变体；未收录返回 null（不抛异常，调用方按降级处理）。
