@@ -128,13 +128,12 @@ class _CouiNavigationBarState extends State<CouiNavigationBar> {
 
   int get _activeIndex => _dragPreview ?? widget.selectedIndex;
 
-  void _onDragUpdate(DragUpdateDetails details, double itemWidth) {
+  void _onDragAt(Offset globalPosition, double itemWidth) {
     if (itemWidth <= 0 || widget.destinations.isEmpty) return;
     // 以胶囊左缘为基准推算手指所在标签
-    final local = details.globalPosition;
     final box = context.findRenderObject() as RenderBox?;
     if (box == null) return;
-    final x = box.globalToLocal(local).dx;
+    final x = box.globalToLocal(globalPosition).dx;
     final idx = (x / itemWidth).floor().clamp(0, widget.destinations.length - 1);
     if (idx != _dragPreview) {
       setState(() => _dragPreview = idx);
@@ -167,8 +166,8 @@ class _CouiNavigationBarState extends State<CouiNavigationBar> {
             final active = _activeIndex.clamp(0, count - 1);
             return GestureDetector(
               behavior: HitTestBehavior.translucent,
-              onHorizontalDragStart: (d) => _onDragUpdate(d, itemWidth),
-              onHorizontalDragUpdate: (d) => _onDragUpdate(d, itemWidth),
+              onHorizontalDragStart: (d) => _onDragAt(d.globalPosition, itemWidth),
+              onHorizontalDragUpdate: (d) => _onDragAt(d.globalPosition, itemWidth),
               onHorizontalDragEnd: (_) {
                 final idx = _dragPreview;
                 setState(() => _dragPreview = null);
