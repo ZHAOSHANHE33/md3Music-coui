@@ -78,16 +78,19 @@ class _UpdatePageState extends State<UpdatePage> {
 
   Future<void> _downloadAndInstall(UpdateAsset asset) async {
     if (_downloading) return;
+    // Android 8+ 首次应用内更新需先授权「安装未知应用」；
+    // 未授权时引导去系统设置，避免白下载一个装不了的 APK。
+    if (!await AutoUpdateService.canInstall()) {
+      if (mounted) _toast('请先开启「允许从此来源安装」，再点下载更新');
+      await AutoUpdateService.openInstallPermission();
+      return;
+    }
     setState(() {
       _downloading = true;
       _progress = 0;
       _progressSource = '';
     });
     try {
-      final canInstall = await AutoUpdateService.canInstall();
-      if (!canInstall && mounted) {
-        await AutoUpdateService.openInstallPermission();
-      }
       final file = await AutoUpdateService.download(
         asset,
         onProgress: (percent, speed, source) {
