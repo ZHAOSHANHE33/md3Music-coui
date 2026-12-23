@@ -107,6 +107,7 @@ import 'modules/update/windows_update_dialog.dart';
 import 'modules/update/windows_update_service.dart';
 
 import 'modules/player/full_player.dart';
+import 'modules/player/full_player_am.dart';
 import 'modules/player/full_player_route.dart';
 import 'modules/player/player_zen_bridge.dart';
 import 'modules/player/mini_player.dart';
@@ -547,7 +548,13 @@ class _AppViewState extends State<_AppView> {
     // 双栏（手机竖屏）才退回 openFullPlayer。车机忽略守卫已在 full_player_route
     // 恢复（防双实例），深链经 bypass 旁路一次。
     debugPrint('[CardLyricLink] dart open: carMode.active=${carMode.active}');
-    final detailUsed = AdaptiveNav.pushDetailGlobal((_) => const FullPlayer());
+    // COUI 凝光同样使用 Apple Music 风格播放页（与 fullPlayerRoute 同口径）。
+    final bool useAmPage =
+        context.read<ThemeProvider>().useAmStylePlayer ||
+        context.read<ThemeProvider>().useCouiStyle;
+    final detailUsed = AdaptiveNav.pushDetailGlobal(
+      (_) => useAmPage ? const AmStyleFullPlayer() : const FullPlayer(),
+    );
     if (detailUsed) {
       debugPrint('[CardLyricLink] pushed FullPlayer into detail pane');
       return;
@@ -1144,7 +1151,12 @@ navigatorObservers: [_backCoordinator.registry.rootObserver],
         '/settings': (_) => const SettingsPage(),
         // 发现页右上角头像点击跳转入口（push 独立路由，与底部 tab 中的实例并存无冲突）
         '/user': (_) => const UserCenterPage(),
-        '/player': (_) => const FullPlayer(),
+        '/player': (_) => Consumer<ThemeProvider>(
+          builder: (context, theme, _) =>
+              theme.useAmStylePlayer || theme.useCouiStyle
+              ? const AmStyleFullPlayer()
+              : const FullPlayer(),
+        ),
         '/personal_fm': (_) => const PersonalFmPage(),
       },
       onGenerateRoute: (settings) {

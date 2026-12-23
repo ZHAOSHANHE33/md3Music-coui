@@ -490,9 +490,14 @@ DraggablePlayerRoute<void> fullPlayerRoute(
       DistortionWaveStyle.screenCenter,
       windowWillBeFullscreen: WindowsFullscreen.active.value,
     ),
-    lightweightDesktopEntry: context.read<ThemeProvider>().useAmStylePlayer,
+    // COUI 凝光：播放页复用上游现成的 Apple Music 风格全屏播放页
+    // （模糊封面氛围底 + 裸图标控制行 + 逐字歌词），不再走 MD3 版式。
+    lightweightDesktopEntry:
+        context.read<ThemeProvider>().useAmStylePlayer ||
+        context.read<ThemeProvider>().useCouiStyle,
     builder: (_) => Consumer<ThemeProvider>(
-      builder: (context, theme, _) => theme.useAmStylePlayer
+      builder: (context, theme, _) =>
+          theme.useAmStylePlayer || theme.useCouiStyle
           ? const AmStyleFullPlayer()
           : const FullPlayer(),
     ),

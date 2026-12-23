@@ -80,7 +80,9 @@ class _DragPlayerContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final useAm = context.watch<ThemeProvider>().useAmStylePlayer;
+    // COUI 凝光：跟手展开浮层同样渲染 Apple Music 风格播放页（与路由同口径）。
+    final theme = context.watch<ThemeProvider>();
+    final useAm = theme.useAmStylePlayer || theme.useCouiStyle;
     // 显式声明「这一份是拖拽覆盖层」：它用户可见但不负责真机副作用（频谱采集、
     // 麦克风权限由即将接管的路由持有）。原先靠 `ModalRoute == null && playerDragActive`
     // 反推，现在由挂载点自己写明，见 [PlayerPageRole]。

@@ -10,6 +10,7 @@ import 'package:flutter/physics.dart';
 import 'package:prism_ui/prism_ui.dart' as prism;
 
 import '../../core/theme/motion_constants.dart';
+import '../../coui/coui_components.dart';
 import '../../core/build_flags.dart';
 import '../../core/glass/glass_mode.dart';
 import '../../core/glass/glass_style.dart';
@@ -194,11 +195,16 @@ class _SecondaryMiniPlayerHostState extends State<SecondaryMiniPlayerHost> {
     // 主页（一级页面）：shell 已渲染同一条，本宿主透传，避免双条。
     if (!isSecondaryRoutePage(context)) return child;
 
+    // COUI 凝光：二级页（专辑 / 歌手详情等）的底部常驻播放条改用 COUI 玻璃
+    // 胶囊，与主页底栏上方的迷你播放器同款，避免详情页里又露出上游不透明旧条。
+    final bool coui = context.watch<ThemeProvider>().useCouiStyle;
     return _SecondaryPlayerHostScope(
       child: Column(
         children: [
           Expanded(child: child),
-          const ImeCollapse(child: MiniPlayer()),
+          ImeCollapse(
+            child: coui ? const CouiMiniPlayer() : const MiniPlayer(),
+          ),
         ],
       ),
     );
@@ -600,7 +606,11 @@ class PrimaryPagePersistentBar extends StatelessWidget {
         }
         // 标题居中的 tab 页归二级，由它自己的悬浮条承载。
         if (!isPrimaryNavPage(context, tabId)) return const SizedBox.shrink();
-        return const ImeCollapse(child: MiniPlayer());
+        return ImeCollapse(
+          child: context.watch<ThemeProvider>().useCouiStyle
+              ? const CouiMiniPlayer()
+              : const MiniPlayer(),
+        );
       },
     );
   }
