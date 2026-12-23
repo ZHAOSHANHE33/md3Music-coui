@@ -45,6 +45,7 @@ import '../../core/utils/local_lyric_loader.dart';
 import '../../core/utils/lyric_identity.dart';
 import '../../core/utils/app_haptics.dart';
 import '../../coui/coui_effects.dart';
+import '../../coui/coui_components.dart';
 import '../../coui/coui_theme.dart';
 import '../../core/utils/app_toast.dart';
 import '../../core/utils/artist_resolver.dart';
