@@ -3292,7 +3292,10 @@ class _MainLayoutState extends State<_MainLayout>
     // 毛玻璃底栏（默认关）：只在常驻条形态、非液态玻璃、非桌面外壳、非 TV 下
     // 生效；生效时把常驻 MiniPlayer 交给 ResponsiveScaffold 与导航栏合成一条
     // 模糊栏（见 bottom_chrome_frost.dart）。沉浸态没有常驻条，不启用。
-    final bool frostBottomBar = bottomChromeBlurActive && !immersive;
+    // COUI 凝光底栏开启时禁用毛玻璃底栏，避免两套玻璃叠加（MiniPlayer 退回常驻形态）
+    final bool frostBottomBar = bottomChromeBlurActive &&
+        !immersive &&
+        !context.watch<ThemeProvider>().useCouiStyle;
 
     // 底栏形态目标会随「当前 tab / tab 配置 / 两个形态开关」变化，在帧末统一
     // 重算一次（幂等）。**必须排到帧末**：本 State 是浮层所在 Stack 的

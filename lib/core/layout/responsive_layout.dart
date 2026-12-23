@@ -29,6 +29,7 @@ import '../utils/app_haptics.dart';
 import '../../providers/device_provider.dart';
 import '../../providers/tab_config_provider.dart';
 import '../../providers/theme_provider.dart';
+import '../../coui/coui_components.dart';
 import '../../widgets/glass/glass_controls.dart';
 
 enum ScreenType { compact, medium, expanded }
@@ -1288,6 +1289,8 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold>
     _scrollSlotHeight = slotHeight;
     // 液态玻璃模式：底部换成 prism 悬浮 Dock（槽位高度/内容见 [_buildGlassDock]）。
     final bool glass = kLiquidGlassSupported && kLiquidGlassEnabled.value;
+    // COUI 凝光底栏：与液态玻璃 / 毛玻璃互斥，开启时走悬浮凝光胶囊。
+    final bool coui = context.watch<ThemeProvider>().useCouiStyle;
     final double collapse = _collapse.value;
     // 隐藏判定不能只看进度：恢复方向（reverse）起步的那一帧进度仍是 1.0，
     // 只看进度会让底栏在"第一帧就该重新进树"时仍被判为已隐藏、退化成硬切。
@@ -1334,7 +1337,7 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold>
         // 液态玻璃 / 毛玻璃：body 延伸到悬浮底栏下方，底栏的半透明背景才有内容
         // 可模糊/折射；Scaffold 在 extendBody 时会把底栏槽位高度（含合并的常驻
         // MiniPlayer）经 MediaQuery.padding.bottom 补给 body，列表自动避开。
-        extendBody: glass || frost,
+        extendBody: glass || frost || coui,
         // body 底部安全区补偿：底栏还在槽位里时 Scaffold 会把 body 的底部 padding
         // **整段移除**（`removeBottomPadding: bottomNavigationBar != null`），于是
         // 底栏收起过程中 body 底部 inset 一直是 0，直到槽位被移除那一帧才突然补回
@@ -1379,6 +1382,9 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold>
               )
             : chromeHidden
             ? null
+            // COUI 凝光悬浮底栏（COUI-Kit 原生 NavigationBar 同款结构）
+            : coui
+            ? _buildCouiDock(collapse)
             // 液态玻璃：prism 悬浮 Dock（自带左右 21dp 边距与底部安全区）。
             : glass
             ? _buildGlassDock(collapse)
@@ -1407,6 +1413,36 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold>
   /// SafeArea，外层也不包，避免重复扣净空。
   ///
   /// TV 已被 [kLiquidGlassSupported] 排除，故这里不接 TV 焦点包装。
+  /// COUI 凝光悬浮底栏：与 GhReleaseBoost 的 COUI-Kit NavigationBar 同构。
+  /// 借用玻璃 Dock 的槽位/下沉/安全区几何，使正文从胶囊下方穿过被真实模糊。
+  Widget _buildCouiDock(double collapse) {
+    final mq = MediaQuery.of(context);
+    final double rawBottom = glassSystemBottomInset(mq);
+    const double capsuleHeight = 60;
+    final double bottomMargin = rawBottom > 12 ? rawBottom : 12;
+    final double slotHeight = capsuleHeight + bottomMargin + _kDockShadowRoom;
+    glassDockSlotHeight = slotHeight;
+    final MediaQueryData dockData = mq.copyWith(
+      padding: mq.padding.copyWith(bottom: rawBottom),
+    );
+    return BottomChromeSlot(
+      collapse: collapse,
+      slotHeight: slotHeight,
+      child: BottomChromeSink(
+        slotHeight: slotHeight,
+        progress: PlayerPanelSignal.expansion,
+        child: MediaQuery(
+          data: dockData,
+          child: CouiNavigationBar(
+            destinations: widget.destinations,
+            selectedIndex: widget.selectedIndex,
+            onDestinationSelected: _handleDestinationSelected,
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildGlassDock(double collapse) {
     // 宿主 SecondaryMiniPlayerHost 为了给悬浮胶囊预留内容空间，会在整棵子树
     // （含本 Scaffold）注入 `padding.bottom + 76`（见 _buildHost 的 Positioned.fill

@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -145,7 +147,7 @@ class _UpdatePageState extends State<UpdatePage> {
         children: [
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
               children: [
                 _buildBanner(scheme, ext),
                 const SizedBox(height: 14),
@@ -156,12 +158,13 @@ class _UpdatePageState extends State<UpdatePage> {
                   contourAlpha: ext.contourAlpha,
                 ),
                 const SizedBox(height: 14),
-                CouiGlassContainer(
+                _CleanCard(
                   radius: 24,
-                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
                   child: SwitchListTile(
-                    title: const Text('检查预发布版'),
-                    subtitle: const Text('开启后可检测 Pre / Release Candidate 版本'),
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('检查预发布版', style: TextStyle(fontSize: 14)),
+                    subtitle: const Text('开启后可检测 Pre / RC 版本', style: TextStyle(fontSize: 12)),
                     value: _includePrerelease,
                     onChanged: (v) async {
                       setState(() => _includePrerelease = v);
@@ -188,11 +191,11 @@ class _UpdatePageState extends State<UpdatePage> {
                 if (_downloading && _progressSource.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   Text(
-                    '下载源：$_progressSource',
+                    '下载源：$_progressSource · $_progress%',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],
-                const SizedBox(height: 20),
+                const SizedBox(height: 16),
               ],
             ),
           ),
@@ -212,14 +215,14 @@ class _UpdatePageState extends State<UpdatePage> {
             gradient: LinearGradient(
               colors: ext.isDark
                   ? [
-                      const Color(0xFF2B3F6B),
-                      const Color(0xFF1D2C4D),
-                      scheme.primary.withValues(alpha: 0.55),
+                      const Color(0xFF273B63),
+                      const Color(0xFF35548A),
+                      scheme.primary.withValues(alpha: 0.45),
                     ]
                   : [
-                      const Color(0xFFE9F3D8),
-                      const Color(0xFFCFE9C2),
-                      const Color(0xFFB8DCAE),
+                      const Color(0xFFEDF6E2),
+                      const Color(0xFFD8EDCB),
+                      const Color(0xFFC4E2B7),
                     ],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
@@ -238,13 +241,15 @@ class _UpdatePageState extends State<UpdatePage> {
               Align(
                 alignment: Alignment.bottomLeft,
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(22, 0, 22, 20),
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
                   child: Text(
                     'MD3Music COUI',
-                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: ext.isDark ? Colors.white : const Color(0xFF22262B),
-                        ),
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.2,
+                      color: ext.isDark ? Colors.white : const Color(0xFF22262B),
+                    ),
                   ),
                 ),
               ),
@@ -257,7 +262,7 @@ class _UpdatePageState extends State<UpdatePage> {
 
   Widget _buildNotesCard(ColorScheme scheme) {
     final notes = _release?.notes.trim() ?? '';
-    return CouiGlassContainer(
+    return _CleanCard(
       radius: 24,
       padding: const EdgeInsets.all(18),
       child: Column(
@@ -287,7 +292,7 @@ class _UpdatePageState extends State<UpdatePage> {
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 6, 16, 18),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 18),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -327,6 +332,46 @@ class _UpdatePageState extends State<UpdatePage> {
   }
 }
 
+/// 干净的凝光玻璃卡片：明确内边距 + 浅色透白 / 深色半透，避免色偏发黄。
+class _CleanCard extends StatelessWidget {
+  const _CleanCard({
+    required this.child,
+    required this.padding,
+    this.radius = 24,
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final ext = CouiThemeExtension.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final bg = ext.isDark
+        ? scheme.surfaceContainerLow.withValues(alpha: 0.80)
+        : Colors.white.withValues(alpha: 0.82);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: BackdropFilter(
+        filter: ui.ImageFilter.blur(sigmaX: ext.blurSigma * 0.6, sigmaY: ext.blurSigma * 0.6),
+        child: Container(
+          padding: padding,
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(radius),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: ext.contourAlpha * 0.9),
+              width: 1,
+            ),
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
 class _InfoCard extends StatelessWidget {
   const _InfoCard({
     required this.current,
@@ -342,9 +387,9 @@ class _InfoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CouiGlassContainer(
+    return _CleanCard(
       radius: 24,
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 2),
       child: Column(
         children: [
           _row(context, '当前版本', current),
@@ -361,7 +406,7 @@ class _InfoCard extends StatelessWidget {
 
   Widget _row(BuildContext context, String label, String value) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 15),
+      padding: const EdgeInsets.symmetric(vertical: 14),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -374,7 +419,7 @@ class _InfoCard extends StatelessWidget {
 
   Widget _divider(double alpha) => Divider(
         height: 1,
-        color: Colors.white.withValues(alpha: alpha * 0.35),
+        color: Colors.black.withValues(alpha: 0.06),
       );
 }
 
@@ -402,34 +447,34 @@ class _CircleAction extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         CouiSpotlight(
-          radius: 32,
+          radius: 30,
           enabled: enabled,
           child: GestureDetector(
             onTap: enabled ? onTap : null,
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
-              width: 62,
-              height: 62,
+              width: 60,
+              height: 60,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: !enabled
-                    ? scheme.surfaceContainerHighest.withValues(alpha: 0.6)
+                    ? scheme.surfaceContainerHighest.withValues(alpha: 0.55)
                     : filled
-                        ? scheme.primary.withValues(alpha: 0.28)
-                        : scheme.surfaceContainerLow.withValues(alpha: 0.72),
+                        ? scheme.primary.withValues(alpha: 0.22)
+                        : scheme.surfaceContainerLow.withValues(alpha: 0.75),
                 border: Border.all(
                   color: enabled
-                      ? Colors.white.withValues(alpha: contourAlpha)
+                      ? Colors.white.withValues(alpha: contourAlpha + 0.15)
                       : Colors.transparent,
-                  width: 1.4,
+                  width: 1.2,
                 ),
               ),
               child: Icon(
                 icon,
-                size: 26,
+                size: 25,
                 color: enabled
                     ? (filled ? scheme.primary : scheme.onSurface)
-                    : scheme.onSurfaceVariant.withValues(alpha: 0.5),
+                    : scheme.onSurfaceVariant.withValues(alpha: 0.45),
               ),
             ),
           ),
@@ -455,9 +500,9 @@ class _BannerGlowPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final p = Path()
-      ..moveTo(0, size.height * 0.22)
-      ..quadraticBezierTo(size.width * 0.48, size.height * 0.62,
-          size.width, size.height * 0.08)
+      ..moveTo(0, size.height * 0.18)
+      ..quadraticBezierTo(size.width * 0.5, size.height * 0.56,
+          size.width, size.height * 0.06)
       ..lineTo(size.width, 0)
       ..lineTo(0, 0)
       ..close();
@@ -466,7 +511,7 @@ class _BannerGlowPainter extends CustomPainter {
       Paint()
         ..shader = LinearGradient(
           colors: [
-            Colors.white.withValues(alpha: alpha * (dark ? 0.35 : 0.65)),
+            Colors.white.withValues(alpha: alpha * (dark ? 0.25 : 0.40)),
             Colors.transparent,
           ],
           begin: Alignment.topCenter,
@@ -477,8 +522,8 @@ class _BannerGlowPainter extends CustomPainter {
       p,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..color = Colors.white.withValues(alpha: alpha * 0.8),
+        ..strokeWidth = 1.4
+        ..color = Colors.white.withValues(alpha: alpha * 0.55),
     );
   }
 

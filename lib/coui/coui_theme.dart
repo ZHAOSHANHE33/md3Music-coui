@@ -60,8 +60,8 @@ class CouiThemeExtension extends ThemeExtension<CouiThemeExtension> {
       blurSigma: isDark ? 22 : 18,
       contourAlpha: isDark ? 0.26 : 0.42,
       spotlightEnabled: true,
-      materialMixAlpha: isDark ? 0.24 : 0.28,
-      materialBlendAlpha: isDark ? 0.10 : 0.14,
+      materialMixAlpha: isDark ? 0.14 : 0.07,
+      materialBlendAlpha: isDark ? 0.05 : 0.03,
       motionDuration: const Duration(milliseconds: 240),
     );
   }

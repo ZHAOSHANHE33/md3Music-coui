@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'coui_effects.dart';
@@ -102,14 +103,15 @@ class CouiTopBar extends StatelessWidget {
   }
 }
 
-/// 2. 底栏：浮动玻璃胶囊 + 选中胶囊 + 按压跟手反馈
-class CouiNavigationBar extends StatelessWidget {
+/// 2. 底栏：对齐 COUI-Kit 原生 NavigationBar（GhReleaseBoost 同款）
+/// 悬浮玻璃胶囊 + 滑动选中胶囊 + 拖动预选触感 + 白光轮廓 + 跟手光。
+class CouiNavigationBar extends StatefulWidget {
   const CouiNavigationBar({
     super.key,
     required this.selectedIndex,
     required this.destinations,
     required this.onDestinationSelected,
-    this.margin = const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+    this.margin = const EdgeInsets.fromLTRB(16, 0, 16, 12),
   });
 
   final int selectedIndex;
@@ -118,99 +120,166 @@ class CouiNavigationBar extends StatelessWidget {
   final EdgeInsetsGeometry margin;
 
   @override
+  State<CouiNavigationBar> createState() => _CouiNavigationBarState();
+}
+
+class _CouiNavigationBarState extends State<CouiNavigationBar> {
+  int? _dragPreview;
+
+  int get _activeIndex => _dragPreview ?? widget.selectedIndex;
+
+  void _onDragUpdate(DragUpdateDetails details, double itemWidth) {
+    if (itemWidth <= 0 || widget.destinations.isEmpty) return;
+    // 以胶囊左缘为基准推算手指所在标签
+    final local = details.globalPosition;
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null) return;
+    final x = box.globalToLocal(local).dx;
+    final idx = (x / itemWidth).floor().clamp(0, widget.destinations.length - 1);
+    if (idx != _dragPreview) {
+      setState(() => _dragPreview = idx);
+      HapticFeedback.selectionClick();
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final ext = CouiThemeExtension.of(context);
     if (!ext.enabled) {
       return NavigationBar(
-        selectedIndex: selectedIndex,
-        destinations: destinations,
-        onDestinationSelected: onDestinationSelected,
+        selectedIndex: widget.selectedIndex,
+        destinations: widget.destinations,
+        onDestinationSelected: widget.onDestinationSelected,
       );
     }
+    final scheme = Theme.of(context).colorScheme;
+    final count = widget.destinations.length;
+    if (count == 0) return const SizedBox.shrink();
+
     return Padding(
-      padding: margin,
+      padding: widget.margin,
       child: CouiGlassContainer(
         radius: 30,
-        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: [
-            for (var i = 0; i < destinations.length; i++)
-              Expanded(
-                child: _CouiNavItem(
-                  destination: destinations[i],
-                  selected: i == selectedIndex,
-                  contourAlpha: ext.contourAlpha,
-                  onTap: () => onDestinationSelected(i),
+        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 6),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final itemWidth = constraints.maxWidth / count;
+            final active = _activeIndex.clamp(0, count - 1);
+            return GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onHorizontalDragStart: (d) => _onDragUpdate(d, itemWidth),
+              onHorizontalDragUpdate: (d) => _onDragUpdate(d, itemWidth),
+              onHorizontalDragEnd: (_) {
+                final idx = _dragPreview;
+                setState(() => _dragPreview = null);
+                if (idx != null && idx != widget.selectedIndex) {
+                  widget.onDestinationSelected(idx);
+                }
+              },
+              onHorizontalDragCancel: () => setState(() => _dragPreview = null),
+              child: SizedBox(
+                height: 60,
+                child: Stack(
+                  children: [
+                    AnimatedAlign(
+                      duration: const Duration(milliseconds: 260),
+                      curve: Curves.easeOutCubic,
+                      alignment: count == 1
+                          ? Alignment.center
+                          : Alignment(-1.0 + 2.0 * active / (count - 1), 0),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 220),
+                        width: itemWidth - 6,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(24),
+                          color: scheme.primary.withValues(alpha: 0.20),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: ext.contourAlpha),
+                            width: 1.2,
+                          ),
+                        ),
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        for (var i = 0; i < count; i++)
+                          Expanded(
+                            child: _CouiNavItem(
+                              destination: widget.destinations[i],
+                              selected: i == active,
+                              onTap: () => widget.onDestinationSelected(i),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-          ],
+            );
+          },
         ),
       ),
     );
   }
 }
 
-class _CouiNavItem extends StatelessWidget {
+class _CouiNavItem extends StatefulWidget {
   const _CouiNavItem({
     required this.destination,
     required this.selected,
-    required this.contourAlpha,
     required this.onTap,
   });
 
   final NavigationDestination destination;
   final bool selected;
-  final double contourAlpha;
   final VoidCallback onTap;
+
+  @override
+  State<_CouiNavItem> createState() => _CouiNavItemState();
+}
+
+class _CouiNavItemState extends State<_CouiNavItem> {
+  bool _pressed = false;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final color = widget.selected ? scheme.primary : scheme.onSurfaceVariant;
     return CouiSpotlight(
       radius: 24,
       enabled: true,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(24),
-          splashFactory: NoSplash.splashFactory,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            decoration: BoxDecoration(
-              color: selected
-                  ? scheme.primary.withValues(alpha: 0.18)
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(24),
-              border: selected
-                  ? Border.all(color: Colors.white.withValues(alpha: contourAlpha))
-                  : null,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                DefaultTextStyle.merge(
-                  style: TextStyle(
-                    color: selected ? scheme.primary : scheme.onSurfaceVariant,
-                  ),
-                  child: selected && destination.selectedIcon != null
-                      ? destination.selectedIcon!
-                      : destination.icon,
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  destination.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: selected ? scheme.primary : scheme.onSurfaceVariant,
-                      ),
-                ),
-              ],
-            ),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) => setState(() => _pressed = true),
+        onTapUp: (_) => setState(() => _pressed = false),
+        onTapCancel: () => setState(() => _pressed = false),
+        onTap: widget.onTap,
+        child: AnimatedScale(
+          scale: _pressed ? 0.92 : 1.0,
+          duration: const Duration(milliseconds: 140),
+          curve: Curves.easeOutBack,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              DefaultTextStyle.merge(
+                style: TextStyle(color: color),
+                child: widget.selected && widget.destination.selectedIcon != null
+                    ? widget.destination.selectedIcon!
+                    : widget.destination.icon,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                widget.destination.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: color,
+                      fontWeight: widget.selected ? FontWeight.w600 : FontWeight.w400,
+                    ),
+              ),
+            ],
           ),
         ),
       ),

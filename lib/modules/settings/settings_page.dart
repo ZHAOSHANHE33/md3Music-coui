@@ -4063,6 +4063,7 @@ class _SettingsPageState extends State<SettingsPage>
           onChanged: (v) {
             setState(() => _useCouiStyle = v);
             context.read<ThemeProvider>().setUseCouiStyle(v);
+            if (v) applyLiquidGlassEnabled(false, _settingsRepository);
           },
         ),
         ListTile(
@@ -9127,6 +9128,7 @@ class _SettingsPageState extends State<SettingsPage>
               _useAmStylePlayer = false;
             });
             context.read<ThemeProvider>().setUseCouiStyle(true);
+            applyLiquidGlassEnabled(false, _settingsRepository);
           },
           preview: _SettingsCouiStylePreview(colorScheme: colorScheme),
         ),

@@ -119,14 +119,14 @@ jobs:
           set -euo pipefail
           apk="build/app/outputs/flutter-apk/MD3Music-standard-arm64-v8a.apk"
           ver="$(grep -m1 '^version:' pubspec.yaml | sed 's/^version:[[:space:]]*//' | cut -d+ -f1)"
-          tag="v${ver}"
-          pre_args=()
-          if gh release view "$tag" >/dev/null 2>&1; then
-            n=1
-            while gh release view "${tag}-rc.${n}" >/dev/null 2>&1; do n=$((n + 1)); done
-            tag="${tag}-rc.${n}"
-            pre_args=(--prerelease)
-          fi
+          # 本 fork 的构建一律发 Pre-release（-rc.N），与正式版稳定通道隔离
+          n=1
+          tag="v${ver}-rc.${n}"
+          while gh release view "$tag" >/dev/null 2>&1; do
+            n=$((n + 1))
+            tag="v${ver}-rc.${n}"
+          done
+          pre_args=(--prerelease)
           sha256sum "$apk" > "${apk}.sha256"
           gh release create "$tag" "$apk" "${apk}.sha256" \
             --title "$tag" \
