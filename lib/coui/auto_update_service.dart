@@ -152,7 +152,8 @@ class AutoUpdateService {
   /// 新版本误当「已下载完成」直接拿去安装（例如 rc.3 → rc.5 同名同大小）。
   static Future<File> download(
     UpdateAsset asset, {
-    void Function(int percent, int speedBps, String source)? onProgress,
+    void Function(int received, int total, int speedBps, String source)?
+        onProgress,
     String? versionTag,
   }) async {
     final dir = await downloadDir();
@@ -162,47 +163,65 @@ class AutoUpdateService {
     final dest = File('${dir.path}/$prefix$preferredAsset');
     final part = File('${dest.path}.part');
     final expectedSize = asset.size;
+    final bool sizeExact = asset.sizeExact && expectedSize > 0;
     String? digest = asset.digest;
 
-    if (_isComplete(dest, expectedSize, digest)) {
-      onProgress?.call(100, 0, '本地已有文件');
+    if (_isComplete(dest, expectedSize, digest, sizeExact: sizeExact)) {
+      final n = dest.lengthSync();
+      onProgress?.call(n, n, 0, '本地已有安装包');
       return dest;
     }
-    if (_isComplete(part, expectedSize, digest)) {
+    if (_isComplete(part, expectedSize, digest, sizeExact: sizeExact)) {
       _finishPart(part, dest);
-      onProgress?.call(100, 0, '已下载完成');
+      final n = dest.lengthSync();
+      onProgress?.call(n, n, 0, '已下载完成');
       return dest;
     }
 
     final sources = <_DownloadSource>[
       _DownloadSource('官方直连', asset.downloadUrl),
       for (final mirror in mirrors)
-        _DownloadSource(mirror.replaceFirst('https://', '').replaceFirst('/', ''),
+        _DownloadSource(
+            mirror.replaceFirst('https://', '').replaceFirst('/', ''),
             '$mirror${asset.downloadUrl.replaceFirst(RegExp(r'^https?://'), '')}'),
     ];
+    onProgress?.call(
+      part.existsSync() ? part.lengthSync() : 0,
+      expectedSize,
+      0,
+      '正在测试下载线路…',
+    );
     final ranked = await _rankSources(sources);
     String lastError = '没有可用的下载源';
 
     for (var i = 0; i < ranked.length; i++) {
       final source = ranked[i];
       try {
-        await _downloadFrom(source, part, expectedSize, onProgress);
-        if (expectedSize > 0 && part.lengthSync() != expectedSize) {
-          lastError = '下载不完整（${part.lengthSync()} / $expectedSize 字节）';
+        await _downloadFrom(
+            source, part, expectedSize, sizeExact, onProgress);
+        final got = part.existsSync() ? part.lengthSync() : 0;
+        if (sizeExact && got != expectedSize) {
+          part.deleteSync();
+          lastError = '${source.label} 下载不完整（$got / $expectedSize 字节）';
           continue;
         }
         digest ??= await _fetchDigest(asset);
-        if (digest != null && digest!.isNotEmpty && !_sha256Matches(part, digest!)) {
+        if (digest != null &&
+            digest!.isNotEmpty &&
+            !_sha256Matches(part, digest!)) {
           part.deleteSync();
-          throw const UpdateException('SHA-256 校验失败，文件可能被篡改');
+          lastError = '${source.label} 校验失败，已切换线路重试';
+          continue;
         }
         _finishPart(part, dest);
-        onProgress?.call(100, 0, source.label);
+        onProgress?.call(got, got, 0, source.label);
         return dest;
-      } on UpdateException {
-        rethrow;
       } catch (e) {
-        lastError = '${source.label} 失败：${e.toString().replaceFirst('Exception: ', '')}';
+        lastError =
+            '${source.label} 失败：${e.toString().replaceFirst('Exception: ', '')}';
+        if (i + 1 < ranked.length) {
+          onProgress?.call(0, expectedSize, 0, '切换下载线路…');
+        }
         continue;
       }
     }
@@ -274,6 +293,7 @@ class AutoUpdateService {
               size: (a['size'] as num?)?.toInt() ?? 0,
               downloadUrl: a['browser_download_url']?.toString() ?? '',
               digest: a['digest']?.toString() ?? '',
+              sizeExact: (a['size_exact'] as bool?) ?? true,
             ))
         .where((a) => a.name.isNotEmpty && a.downloadUrl.isNotEmpty)
         .toList();
@@ -349,19 +369,25 @@ class AutoUpdateService {
       if (resp.statusCode != 200) return const [];
       final html = await utf8.decoder.bind(resp).join();
       final out = <UpdateAsset>[];
-      for (final m in RegExp(
-              r'href="([^"]+\.apk)"[^>]*>(?:[\s\S]{0,400}?)</a>')
-          .allMatches(html)) {
+      for (final m in RegExp(r'href="([^"]+\.apk)"').allMatches(html)) {
         final raw = m.group(1) ?? '';
         final name = raw.split('/').last.split('?').first;
-        final sizeMatch = RegExp(r'([\d.]+\s*[KMG]?B)').firstMatch(m.group(0) ?? '');
+        if (name.isEmpty) continue;
+        // 文件大小不在 <a> 内，而在紧随其后的兄弟节点（<span>23.1 MB</span>）。
+        final tailEnd =
+            m.end + 900 < html.length ? m.end + 900 : html.length;
+        final tail = html.substring(m.end, tailEnd);
+        final sizeMatch =
+            RegExp(r'>\s*([\d.]+)\s*([KMGT]?B)\s*<').firstMatch(tail);
         out.add(UpdateAsset(
           name: name,
-          size: _parseSize(sizeMatch?.group(1)),
-          downloadUrl: raw.startsWith('http')
-              ? raw
-              : 'https://github.com$raw',
+          size: _parseSize(sizeMatch == null
+              ? null
+              : '${sizeMatch.group(1)}${sizeMatch.group(2)}'),
+          downloadUrl:
+              raw.startsWith('http') ? raw : 'https://github.com$raw',
           digest: '',
+          sizeExact: false,
         ));
       }
       return out;
@@ -382,7 +408,13 @@ class AutoUpdateService {
     final m = RegExp(r'([\d.]+)\s*([KMG]?)B', caseSensitive: false).firstMatch(s);
     if (m == null) return 0;
     final n = double.tryParse(m.group(1) ?? '0') ?? 0;
-    final mul = {'': 1, 'K': 1024, 'M': 1024 * 1024, 'G': 1024 * 1024 * 1024};
+    final mul = {
+      '': 1,
+      'K': 1024,
+      'M': 1024 * 1024,
+      'G': 1024 * 1024 * 1024,
+      'T': 1024 * 1024 * 1024 * 1024,
+    };
     return (n * (mul[m.group(2)?.toUpperCase()] ?? 1)).toInt();
   }
 
@@ -438,6 +470,7 @@ class AutoUpdateService {
                     'size': a.size,
                     'browser_download_url': a.downloadUrl,
                     'digest': a.digest,
+                    'size_exact': a.sizeExact,
                   })
               .toList(),
         },
@@ -447,45 +480,51 @@ class AutoUpdateService {
 
   // ───────────────────────── 下载引擎 ─────────────────────────
 
+  /// 并行探测各线路首包速度（最多等 _probeTimeoutMs），按速度降序返回。
   static Future<List<_DownloadSource>> _rankSources(
       List<_DownloadSource> sources) async {
+    final probed = await Future.wait(sources.map(_probeSource));
     final results = <(_DownloadSource, int)>[];
-    for (final s in sources) {
-      final sw = Stopwatch()..start();
-      int received = 0;
-      try {
-        final client = HttpClient()
-          ..connectionTimeout = const Duration(seconds: _probeTimeoutMs);
-        final req = await client.getUrl(Uri.parse(s.url));
-        req.headers.set('Range', 'bytes=0-${_probeBytes - 1}');
-        req.headers.set('User-Agent', 'MD3Music-COUI-Updater');
-        final resp = await req.close().timeout(const Duration(seconds: _probeTimeoutMs));
-        final data = await resp
-            .timeout(const Duration(seconds: _probeTimeoutMs))
-            .fold<BytesBuilder>(BytesBuilder(), (b, chunk) => b..add(chunk))
-            .then((b) => b.takeBytes());
-        received = data.length;
-        client.close(force: true);
-        if (received < 1024) continue;
-      } catch (_) {
-        continue;
-      } finally {
-        sw.stop();
-      }
-      if (received > 0) {
-        results.add((s, (received * 1000) ~/ (sw.elapsedMilliseconds + 1)));
-      }
+    for (final p in probed) {
+      if (p != null) results.add(p);
     }
     if (results.isEmpty) return sources;
     results.sort((a, b) => b.$2.compareTo(a.$2));
     return results.map((e) => e.$1).toList();
   }
 
+  static Future<(_DownloadSource, int)?> _probeSource(
+      _DownloadSource s) async {
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: _probeTimeoutMs);
+    final sw = Stopwatch()..start();
+    try {
+      final req = await client.getUrl(Uri.parse(s.url));
+      req.headers.set('Range', 'bytes=0-${_probeBytes - 1}');
+      req.headers.set('User-Agent', 'MD3Music-COUI-Updater');
+      final resp =
+          await req.close().timeout(const Duration(seconds: _probeTimeoutMs));
+      final data = await resp
+          .timeout(const Duration(seconds: _probeTimeoutMs))
+          .fold<BytesBuilder>(BytesBuilder(), (b, chunk) => b..add(chunk))
+          .then((b) => b.takeBytes());
+      if (data.length < 1024) return null;
+      return (s, (data.length * 1000) ~/ (sw.elapsedMilliseconds + 1));
+    } catch (_) {
+      return null;
+    } finally {
+      sw.stop();
+      client.close(force: true);
+    }
+  }
+
   static Future<void> _downloadFrom(
     _DownloadSource source,
     File part,
     int expectedSize,
-    void Function(int percent, int speedBps, String source)? onProgress,
+    bool sizeExact,
+    void Function(int received, int total, int speedBps, String source)?
+        onProgress,
   ) async {
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 20);
@@ -493,7 +532,7 @@ class AutoUpdateService {
       var start = 0;
       if (part.existsSync()) {
         start = part.lengthSync();
-        if (expectedSize > 0 && start >= expectedSize) {
+        if (sizeExact && expectedSize > 0 && start >= expectedSize) {
           part.deleteSync();
           start = 0;
         }
@@ -502,46 +541,68 @@ class AutoUpdateService {
       req.headers.set('User-Agent', 'MD3Music-COUI-Updater');
       if (start > 0) req.headers.set('Range', 'bytes=$start-');
       final resp = await req.close().timeout(const Duration(seconds: 30));
-      final acceptRanges = resp.headers.value('accept-ranges');
-      if (start > 0 && resp.statusCode != 206 && acceptRanges != 'bytes') {
-        start = 0;
-      }
       if (resp.statusCode != 200 && resp.statusCode != 206) {
         throw UpdateException('HTTP ${resp.statusCode}');
       }
-      final raf = part.openSync(mode: FileMode.write);
-      try {
-        if (start == 0) {
-          raf.truncateSync(0);
-        } else {
-          raf.setPositionSync(start);
+      // 200 = 服务端忽略了 Range、给的是完整文件，必须从头写。
+      if (resp.statusCode == 200 && start > 0) {
+        part.deleteSync();
+        start = 0;
+      }
+      // 总大小优先级：API 精确大小 → Content-Range 里的精确总长
+      // → Content-Length → Atom 页面估算值（仅用于画进度，不参与校验）。
+      var total = sizeExact ? expectedSize : 0;
+      if (total <= 0) {
+        final cr = resp.headers.value('content-range');
+        if (cr != null) {
+          final slash = cr.lastIndexOf('/');
+          if (slash >= 0) {
+            total = int.tryParse(cr.substring(slash + 1).trim()) ?? 0;
+          }
         }
+      }
+      if (total <= 0 && resp.contentLength > 0) total = resp.contentLength;
+      final bool totalIsEstimate = total <= 0;
+      if (total <= 0) total = expectedSize;
+
+      final raf =
+          part.openSync(mode: start > 0 ? FileMode.append : FileMode.write);
+      try {
+        if (start > 0) raf.truncateSync(start);
         var written = start;
-        final total = expectedSize > 0
-            ? expectedSize
-            : (resp.contentLength > 0 ? resp.contentLength : -1);
-        var lastPercent = -1;
-        var windowAt = DateTime.now().millisecondsSinceEpoch;
+        // 进度按「上次上报值」节流：百分比变化或每 350ms 至少回调一次（刷新速度/已下载量）。
+        var lastEmitAt = DateTime.now().millisecondsSinceEpoch;
+        var lastPct = -1;
+        var windowAt = lastEmitAt;
         var windowBytes = 0;
         var speed = 0;
+        onProgress?.call(written, total, 0, source.label);
         await for (final chunk in resp) {
           raf.writeFromSync(chunk);
           written += chunk.length;
           windowBytes += chunk.length;
           final now = DateTime.now().millisecondsSinceEpoch;
-          if (now - windowAt >= 8000) {
-            speed = (windowBytes * 1000) ~/ (now - windowAt);
+          final elapsed = now - windowAt;
+          if (elapsed >= 500) {
+            speed = (windowBytes * 1000) ~/ elapsed;
             windowAt = now;
             windowBytes = 0;
           }
+          final int pct;
           if (total > 0) {
-            final pct = ((written * 100) ~/ total).clamp(0, 100).toInt();
-            if (pct != lastPercent) {
-              lastPercent = pct;
-              onProgress?.call(pct, speed, source.label);
-            }
+            pct = ((written * 100) ~/ total)
+                .clamp(0, totalIsEstimate ? 99 : 100)
+                .toInt();
+          } else {
+            pct = 0;
+          }
+          if (pct != lastPct || now - lastEmitAt >= 350) {
+            lastPct = pct;
+            lastEmitAt = now;
+            onProgress?.call(written, total, speed, source.label);
           }
         }
+        onProgress?.call(written, total, speed, source.label);
       } finally {
         raf.closeSync();
       }
@@ -550,13 +611,22 @@ class AutoUpdateService {
     }
   }
 
-  static bool _isComplete(File file, int expectedSize, String? digest) {
+  static bool _isComplete(
+    File file,
+    int expectedSize,
+    String? digest, {
+    bool sizeExact = true,
+  }) {
     if (!file.existsSync()) return false;
-    if (expectedSize > 0 && file.lengthSync() != expectedSize) return false;
-    if (digest != null && digest.isNotEmpty && !_sha256Matches(file, digest)) {
-      return false;
+    final hasDigest = digest != null && digest.isNotEmpty;
+    if (sizeExact && expectedSize > 0) {
+      if (file.lengthSync() != expectedSize) return false;
+      if (hasDigest && !_sha256Matches(file, digest)) return false;
+      return true;
     }
-    return expectedSize > 0;
+    // 估算大小（Atom 兜底）不可靠：只有摘要匹配才认，否则重新下载。
+    if (!hasDigest) return false;
+    return file.lengthSync() > 0 && _sha256Matches(file, digest);
   }
 
   static void _finishPart(File part, File dest) {
@@ -616,12 +686,17 @@ class UpdateAsset {
     required this.size,
     required this.downloadUrl,
     this.digest = '',
+    this.sizeExact = true,
   });
 
   final String name;
   final int size;
   final String downloadUrl;
   final String digest;
+
+  /// [size] 是否为精确字节数。GitHub API 给的是精确值；Atom 兜底从页面
+  /// HTML 抓的「23.1 MB」只是估算，只能拿来画进度，不能当完整性校验依据。
+  final bool sizeExact;
 }
 
 class UpdateRelease {

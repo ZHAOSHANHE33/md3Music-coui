@@ -25,6 +25,9 @@ class _UpdatePageState extends State<UpdatePage> {
   String? _failureReason;
   bool _downloading = false;
   int _progress = 0;
+  int _received = 0;
+  int _total = 0;
+  int _speed = 0;
   String _progressSource = '';
   bool _includePrerelease = false;
 
@@ -98,19 +101,26 @@ class _UpdatePageState extends State<UpdatePage> {
     setState(() {
       _downloading = true;
       _progress = 0;
+      _received = 0;
+      _total = asset.size;
+      _speed = 0;
       _progressSource = '';
     });
     try {
       final file = await AutoUpdateService.download(
         asset,
         versionTag: _release?.tag,
-        onProgress: (percent, speed, source) {
-          if (mounted) {
-            setState(() {
-              _progress = percent;
-              _progressSource = source;
-            });
-          }
+        onProgress: (received, total, speed, source) {
+          if (!mounted) return;
+          setState(() {
+            _received = received;
+            if (total > 0) _total = total;
+            _speed = speed;
+            _progressSource = source;
+            _progress = _total > 0
+                ? ((received * 100) ~/ _total).clamp(0, 100).toInt()
+                : 0;
+          });
         },
       );
       final ok = await AutoUpdateService.installApk(file);
@@ -126,10 +136,28 @@ class _UpdatePageState extends State<UpdatePage> {
         setState(() {
           _downloading = false;
           _progress = 0;
+          _received = 0;
+          _speed = 0;
           _progressSource = '';
         });
       }
     }
+  }
+
+  static String _fmtBytes(int bytes) {
+    if (bytes >= 1024 * 1024) {
+      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    }
+    if (bytes >= 1024) return '${(bytes / 1024).toStringAsFixed(0)} KB';
+    return '$bytes B';
+  }
+
+  static String _fmtSpeed(int bps) {
+    if (bps >= 1024 * 1024) {
+      return '${(bps / (1024 * 1024)).toStringAsFixed(1)} MB/s';
+    }
+    if (bps >= 1024) return '${(bps / 1024).toStringAsFixed(0)} KB/s';
+    return '$bps B/s';
   }
 
   void _toast(String msg) {
@@ -204,9 +232,50 @@ class _UpdatePageState extends State<UpdatePage> {
                 ],
                 if (_downloading && _progressSource.isNotEmpty) ...[
                   const SizedBox(height: 12),
-                  Text(
-                    '下载源：$_progressSource · $_progress%',
-                    style: Theme.of(context).textTheme.bodySmall,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '下载源：$_progressSource',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ),
+                            Text(
+                              '$_progress%',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(fontWeight: FontWeight.w600),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(3),
+                          child: LinearProgressIndicator(
+                            value: _received > 0 && _total > 0
+                                ? (_received / _total).clamp(0.0, 1.0).toDouble()
+                                : null,
+                            minHeight: 4,
+                          ),
+                        ),
+                        if (_received > 0 && _total > 0) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            '${_fmtBytes(_received)} / ${_fmtBytes(_total)}'
+                            '${_speed > 0 ? ' · ${_fmtSpeed(_speed)}' : ''}',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                 ],
                 const SizedBox(height: 16),
@@ -320,7 +389,9 @@ class _UpdatePageState extends State<UpdatePage> {
             ),
             const SizedBox(width: 40),
             _CircleAction(
-              label: _downloading ? '$_progress%' : '下载更新',
+              label: _downloading
+                  ? (_received > 0 ? '$_progress%' : '连接中')
+                  : '下载更新',
               icon: Icons.download_rounded,
               filled: _downloading,
               enabled: canDownload,
