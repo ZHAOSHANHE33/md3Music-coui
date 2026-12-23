@@ -88,7 +88,8 @@ jobs:
         run: |
           set -euo pipefail
           flutter build apk --release --flavor lite --split-per-abi \
-            --target-platform android-arm64
+            --target-platform android-arm64 \
+            --android-project-arg=md3EnableImpeller=false
 
       - name: Rename and verify APK
         run: |
