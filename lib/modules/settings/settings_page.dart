@@ -4073,14 +4073,6 @@ class _SettingsPageState extends State<SettingsPage>
             MaterialPageRoute<void>(builder: (_) => const AccountBackupPage()),
           ),
         ),
-        ListTile(
-          leading: const Icon(Icons.system_update_rounded),
-          title: const Text('软件更新'),
-          subtitle: const Text('检查新版本并直接下载安装'),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const UpdatePage()),
-          ),
-        ),
         // 液态玻璃外观：Android 手机版与 Windows 桌面版显示（TV 不出现）。
         // search: 液态玻璃 玻璃 UI 液态 玻璃 悬浮底栏 悬浮播放器 liquid glass prism
         if (kLiquidGlassSupported) ...[
@@ -8793,8 +8785,8 @@ class _SettingsPageState extends State<SettingsPage>
                             ? '检查并下载 Windows 更新'
                             : '有新版 v$pendingVersion 可用，点击更新'))
                 : pendingVersion.isEmpty
-                ? 'https://github.com/zzyoxml/md3Music/releases'
-                : '有新版 v$pendingVersion 可用，点击前往下载',
+                ? '检查新版本并直接下载安装'
+                : '有新版 v$pendingVersion 可用，点击下载安装',
           ),
           leading: const Icon(Icons.system_update_outlined),
           trailing: Platform.isWindows
@@ -8804,12 +8796,16 @@ class _SettingsPageState extends State<SettingsPage>
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.refresh, size: 18))
-              : const Icon(Icons.open_in_new, size: 18),
+              : const Icon(Icons.chevron_right, size: 18),
           onTap: _isCheckingWindowsUpdate
               ? null
               : (Platform.isWindows
                     ? _checkWindowsUpdateManually
-                    : _openReleasesUrl),
+                    : () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const UpdatePage(),
+                          ),
+                        )),
         ),
         // search: 官网 官方网站 主页 网站
         ListTile(
@@ -8956,7 +8952,7 @@ class _SettingsPageState extends State<SettingsPage>
   }
 
   Future<void> _openReleasesUrl() async {
-    const url = 'https://github.com/zzyoxml/md3Music/releases';
+    final url = '$updateProjectUrl/releases';
     final uri = Uri.parse(url);
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
