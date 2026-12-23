@@ -235,14 +235,14 @@ ThemeData couiApply(ThemeData base, {required bool enabled, required bool isDark
   final surface = ext.materialColor(base.colorScheme);
 
   // 保留上游已有扩展（不要只塞 [ext] 覆盖掉它们），仅替换同名旧项。
-  final mergedExtensions = <Object, ThemeExtension<dynamic>>{};
-  base.extensions.forEach((key, value) {
-    if (value is! CouiThemeExtension) mergedExtensions[key] = value;
-  });
-  mergedExtensions[ext.type] = ext;
+  // 列表类型直接沿用 base.extensions.values 的推断结果，避免手写
+  // ThemeExtension<dynamic> 在 kernel 里被按上界展开成不同类型。
+  final mergedExtensions = base.extensions.values.toList();
+  mergedExtensions.removeWhere((e) => e is CouiThemeExtension);
+  mergedExtensions.add(ext);
 
   return base.copyWith(
-    extensions: mergedExtensions.values.toList(growable: false),
+    extensions: mergedExtensions,
     cardTheme: (base.cardTheme ?? const CardThemeData()).copyWith(
       color: surface.withValues(alpha: isDark ? 0.72 : 0.78),
       surfaceTintColor: Colors.transparent,
