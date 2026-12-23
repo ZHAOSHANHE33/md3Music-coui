@@ -1366,7 +1366,20 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold>
                 ),
         ),
         floatingActionButton: widget.floatingActionButton,
-        bottomNavigationBar: frost
+        bottomNavigationBar: coui
+            // COUI 凝光底栏：常驻 MiniPlayer 与悬浮胶囊上下合并进同一槽位，
+            // 与毛玻璃/液态玻璃一致，避免胶囊盖住播放条；Scaffold 经 extendBody
+            // 把整条槽位高度补给 body，滚动内容不再被遮挡。
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  if (frostLeading != null)
+                    BottomChromeFrostBar(child: frostLeading),
+                  if (!chromeHidden) _buildCouiDock(collapse),
+                ],
+              )
+            : frost
             // 始终保持非空包装（即便 leading 与导航栏都不可见、栏高为 0）：
             // `bottomNavigationBar` 在 null ↔ 非空之间切换会改变 body 的 padding
             // 注入方式；系统净空缺档由 _withFrostBottomInset 补齐。
@@ -1382,9 +1395,6 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold>
               )
             : chromeHidden
             ? null
-            // COUI 凝光悬浮底栏（COUI-Kit 原生 NavigationBar 同款结构）
-            : coui
-            ? _buildCouiDock(collapse)
             // 液态玻璃：prism 悬浮 Dock（自带左右 21dp 边距与底部安全区）。
             : glass
             ? _buildGlassDock(collapse)

@@ -7,6 +7,7 @@ import '../core/glass/glass_mode.dart';
 import '../core/layout/bottom_chrome_frost.dart';
 import '../core/layout/page_title_alignment.dart';
 import '../providers/theme_provider.dart';
+import '../coui/coui_components.dart';
 import 'glass/glass_chrome.dart';
 import 'glass/glass_controls.dart';
 import 'glass/glass_top_mask.dart';
@@ -150,7 +151,8 @@ PreferredSizeWidget glassAppBar(
   // 毛玻璃（TopBarFrostLayer）。毛玻璃覆盖整条顶栏（含 bottom 的页签条 /
   // 切换条）—— 顶栏是一整块模糊面，不像玻璃遮罩那样只糊上半区。
   final bool frost = !glass && frostAppBarFloats(context);
-  final bool floats = glass || frost;
+  final bool coui = !glass && context.watch<ThemeProvider>().useCouiStyle;
+  final bool floats = glass || frost || coui;
   final AppBar appBar = AppBar(
     leading: leading,
     title: title,
@@ -166,6 +168,8 @@ PreferredSizeWidget glassAppBar(
     surfaceTintColor: floats ? Colors.transparent : null,
     flexibleSpace: glass
         ? GlassChromeFade(child: GlassTopMask(height: maskHeight))
+        : coui
+        ? const CouiTopBarFrostLayer()
         : frost
         ? const TopBarFrostLayer()
         : null,
@@ -364,6 +368,8 @@ class _ScrollAwareAppBarState extends State<ScrollAwareAppBar> {
       // 毛玻璃态换成常驻的模糊背景层。
       flexibleSpace: glass
           ? const GlassChromeFade(child: GlassTopMask())
+          : context.watch<ThemeProvider>().useCouiStyle
+          ? const CouiTopBarFrostLayer()
           : frost
           ? const TopBarFrostLayer()
           : null,

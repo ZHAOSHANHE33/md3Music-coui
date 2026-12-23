@@ -180,16 +180,14 @@ class _CouiNavigationBarState extends State<CouiNavigationBar> {
                 height: 60,
                 child: Stack(
                   children: [
-                    AnimatedAlign(
+                    AnimatedPositioned(
                       duration: const Duration(milliseconds: 260),
                       curve: Curves.easeOutCubic,
-                      alignment: count == 1
-                          ? Alignment.center
-                          : Alignment(-1.0 + 2.0 * active / (count - 1), 0),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 220),
-                        width: itemWidth - 6,
-                        height: 48,
+                      left: active * itemWidth + 3,
+                      top: 6,
+                      width: itemWidth - 6,
+                      height: 48,
+                      child: Container(
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(24),
                           color: scheme.primary.withValues(alpha: 0.20),
@@ -254,31 +252,34 @@ class _CouiNavItemState extends State<_CouiNavItem> {
         onTapUp: (_) => setState(() => _pressed = false),
         onTapCancel: () => setState(() => _pressed = false),
         onTap: widget.onTap,
-        child: AnimatedScale(
-          scale: _pressed ? 0.92 : 1.0,
-          duration: const Duration(milliseconds: 140),
-          curve: Curves.easeOutBack,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              DefaultTextStyle.merge(
-                style: TextStyle(color: color),
-                child: widget.selected && widget.destination.selectedIcon != null
-                    ? widget.destination.selectedIcon!
-                    : widget.destination.icon,
-              ),
-              const SizedBox(height: 2),
-              Text(
-                widget.destination.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: color,
-                      fontWeight: widget.selected ? FontWeight.w600 : FontWeight.w400,
-                    ),
-              ),
-            ],
+        child: Center(
+          child: AnimatedScale(
+            scale: _pressed ? 0.92 : 1.0,
+            duration: const Duration(milliseconds: 140),
+            curve: Curves.easeOutBack,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                DefaultTextStyle.merge(
+                  style: TextStyle(color: color),
+                  child: widget.selected && widget.destination.selectedIcon != null
+                      ? widget.destination.selectedIcon!
+                      : widget.destination.icon,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  widget.destination.label,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: color,
+                        fontWeight: widget.selected ? FontWeight.w600 : FontWeight.w400,
+                      ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -445,6 +446,46 @@ class CouiGroupCard extends StatelessWidget {
               children[i],
             ],
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// COUI 凝光顶栏背景层：挂到 AppBar.flexibleSpace，与顶栏一同浮在内容之上。
+/// 遵循 TopBarFrostLayer 的约束：SizedBox.expand 撑满 + 不可用 Opacity 包 BackdropFilter。
+class CouiTopBarFrostLayer extends StatelessWidget {
+  const CouiTopBarFrostLayer({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final ext = CouiThemeExtension.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final tint = ext.isDark
+        ? scheme.surface.withValues(alpha: 0.74)
+        : Colors.white.withValues(alpha: 0.76);
+    return SizedBox.expand(
+      child: IgnorePointer(
+        child: ClipRect(
+          child: BackdropFilter(
+            filter: ui.ImageFilter.blur(
+              sigmaX: ext.blurSigma * 0.7,
+              sigmaY: ext.blurSigma * 0.7,
+            ),
+            child: RepaintBoundary(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: tint,
+                  border: Border(
+                    bottom: BorderSide(
+                      color: Colors.white.withValues(alpha: ext.contourAlpha + 0.20),
+                      width: 1.2,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

@@ -44,6 +44,7 @@ import '../../widgets/player_top_bar_tab_dots.dart';
 import '../../core/utils/local_lyric_loader.dart';
 import '../../core/utils/lyric_identity.dart';
 import '../../core/utils/app_haptics.dart';
+import '../../coui/coui_effects.dart';
 import '../../core/utils/app_toast.dart';
 import '../../core/utils/artist_resolver.dart';
 import '../../widgets/add_to_playlist_dialog.dart';
@@ -4590,29 +4591,34 @@ class _FullPlayerState extends State<FullPlayer>
           ),
         ),
         // Phase 5: 上一曲/暂停/下一曲联合动画控件
-        MD3ETransportRow(
-          isPlaying: playerProvider.isPlaying,
-          sideButtonSize: isExpanded ? 44.0 : 56.0,
-          playButtonSize: isExpanded ? 60.0 : 76.0,
-          spacing: isExpanded ? 8.0 : 12.0,
-          // tv: 首焦点锚点落在中央播放键（只首帧一次，见 _tvAutofocusDone）。
-          autofocusPlay: kTvBuild && !_tvAutofocusDone,
-          onPrevious: () {
-            AppHaptics.click(HapticCategory.transport);
-            playerProvider.previous();
-          },
-          onPlayPause: () {
-            AppHaptics.click(HapticCategory.transport);
-            if (playerProvider.isPlaying) {
-              playerProvider.pause();
-            } else {
-              playerProvider.resume();
-            }
-          },
-          onNext: () {
-            AppHaptics.click(HapticCategory.transport);
-            playerProvider.next();
-          },
+        // COUI 凝光：外层玻璃胶囊 + 轮廓光 + 跟手反馈；关闭 COUI 时 CouiGlassContainer 原样返回
+        CouiGlassContainer(
+          radius: 36,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          child: MD3ETransportRow(
+            isPlaying: playerProvider.isPlaying,
+            sideButtonSize: isExpanded ? 44.0 : 56.0,
+            playButtonSize: isExpanded ? 60.0 : 76.0,
+            spacing: isExpanded ? 8.0 : 12.0,
+            // tv: 首焦点锚点落在中央播放键（只首帧一次，见 _tvAutofocusDone）。
+            autofocusPlay: kTvBuild && !_tvAutofocusDone,
+            onPrevious: () {
+              AppHaptics.click(HapticCategory.transport);
+              playerProvider.previous();
+            },
+            onPlayPause: () {
+              AppHaptics.click(HapticCategory.transport);
+              if (playerProvider.isPlaying) {
+                playerProvider.pause();
+              } else {
+                playerProvider.resume();
+              }
+            },
+            onNext: () {
+              AppHaptics.click(HapticCategory.transport);
+              playerProvider.next();
+            },
+          ),
         ),
         // 右端：收藏（云盘歌曲不出现——云盘 hash 写不进「我喜欢」）
         Expanded(

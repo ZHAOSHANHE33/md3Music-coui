@@ -131,6 +131,7 @@ import 'settings_search_index.g.dart';
 import '../update/windows_update_dialog.dart';
 import '../update/windows_update_service.dart';
 import '../../coui/account_backup_page.dart';
+import '../../coui/coui_components.dart';
 import '../../coui/update_page.dart';
 
 /// CI compile-time version injection via --dart-define=APP_VERSION=X
@@ -4056,23 +4057,27 @@ class _SettingsPageState extends State<SettingsPage>
         // COUI 凝光外观（本 fork 新增）：独立于上游 MD3E / AM / 液态玻璃。
         // search: COUI 凝光 外观 风格 ColorOS 登录 备份 导入 导出
         _buildGroupLabel('COUI 凝光', colorScheme),
-        AppSwitchTile(
-          title: const Text('COUI 凝光主题'),
-          subtitle: const Text('超椭圆轮廓光 + 凝光材质 + 跟手光'),
-          value: _useCouiStyle,
-          onChanged: (v) {
-            setState(() => _useCouiStyle = v);
-            context.read<ThemeProvider>().setUseCouiStyle(v);
-            if (v) applyLiquidGlassEnabled(false, _settingsRepository);
-          },
-        ),
-        ListTile(
-          leading: const Icon(Icons.backup_rounded),
-          title: const Text('登录信息导入导出'),
-          subtitle: const Text('卸载重装前导出，装好后恢复登录态'),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const AccountBackupPage()),
-          ),
+        CouiGroupCard(
+          children: [
+            AppSwitchTile(
+              title: const Text('COUI 凝光主题'),
+              subtitle: const Text('超椭圆轮廓光 + 凝光材质 + 跟手光'),
+              value: _useCouiStyle,
+              onChanged: (v) {
+                setState(() => _useCouiStyle = v);
+                context.read<ThemeProvider>().setUseCouiStyle(v);
+                if (v) applyLiquidGlassEnabled(false, _settingsRepository);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.backup_rounded),
+              title: const Text('登录信息导入导出'),
+              subtitle: const Text('卸载重装前导出，装好后恢复登录态'),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const AccountBackupPage()),
+              ),
+            ),
+          ],
         ),
         // 液态玻璃外观：Android 手机版与 Windows 桌面版显示（TV 不出现）。
         // search: 液态玻璃 玻璃 UI 液态 玻璃 悬浮底栏 悬浮播放器 liquid glass prism
