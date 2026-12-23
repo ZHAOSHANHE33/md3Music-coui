@@ -29,12 +29,26 @@ jobs:
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
 
-      # 3. Flutter（与现有 CI 一致）
-      - name: Set up Flutter
-        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+      # 3. Flutter：windows-latest 的 Git Bash 缺少 unzip，flutter-action 会失败；
+      #    改用 PowerShell Expand-Archive + actions/cache 缓存 SDK（也显著提速）。
+      - name: Restore Flutter SDK cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        id: flutter-cache
         with:
-          channel: stable
-          cache: true
+          path: C:\flutter
+          key: flutter-windows-3.50.4
+
+      - name: Download Flutter 3.50.4
+        if: steps.flutter-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          $zip = "$env:RUNNER_TEMP\flutter_windows.zip"
+          Invoke-WebRequest -Uri 'https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_3.50.4-stable.zip' -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath 'C:\' -Force
+
+      - name: Add Flutter to PATH
+        shell: pwsh
+        run: Add-Content -Path $env:GITHUB_PATH -Value 'C:\flutter\bin'
 
       # 4. 构建 Rust 桌面版 kugou_server.dll
       #    jni 已按 target_os=android 隔离，Windows 构建不引入 JNI 符号
