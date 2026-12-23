@@ -1374,8 +1374,18 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold>
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
+                  // COUI 迷你播放器自带悬浮玻璃胶囊（CouiMiniPlayer），不再套
+                  // 通栏 BottomChromeFrostBar；两层胶囊上下排布。
+                  // 胶囊随滚动收起时播放器落到最底，需让出手势条净空。
                   if (frostLeading != null)
-                    BottomChromeFrostBar(child: frostLeading),
+                    Padding(
+                      padding: EdgeInsets.only(
+                        bottom: chromeHidden
+                            ? MediaQuery.of(context).padding.bottom
+                            : 0,
+                      ),
+                      child: frostLeading,
+                    ),
                   if (!chromeHidden) _buildCouiDock(collapse),
                 ],
               )

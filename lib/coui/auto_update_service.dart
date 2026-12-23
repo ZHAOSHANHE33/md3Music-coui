@@ -114,6 +114,32 @@ class AutoUpdateService {
   static bool isNewer(String remote, String current) =>
       compareVersions(remote, current) > 0;
 
+  /// 从 Release 说明里的隐藏标记读取 build 号：`<!-- coui:build=61 -->`。
+  /// 读不到返回 0（走纯版本号兜底判断）。
+  static int parseBuild(String? notes) {
+    if (notes == null || notes.isEmpty) return 0;
+    final m = RegExp(r'<!--\s*coui:build=(\d+)\s*-->').firstMatch(notes);
+    return int.tryParse(m?.group(1) ?? '') ?? 0;
+  }
+
+  /// 是否提示有可用更新。修复「6.5.2 正式版号 > 6.5.2-rc.4」导致 pre 永远判「已是最新」：
+  ///
+  /// 1. 主版本号（数字部分）远端更高 → 有更新；更低 → 没有；
+  /// 2. 主版本号相同且两端都有 build 号 → 比 build 号（逐 RC 递增，最准确）；
+  /// 3. 主版本号相同、缺 build 号 → 远端是预发布版就视为可更新
+  ///    （我们的 RC 构建 versionName 不带 -rc 后缀，不能靠语义比较 `<`）。
+  static bool isUpdateAvailable(
+    UpdateRelease remote, {
+    required String currentVersion,
+    int currentBuild = 0,
+  }) {
+    final cmp = compareVersions(remote.version, currentVersion);
+    if (cmp > 0) return true;
+    if (cmp < 0) return false;
+    if (remote.build > 0 && currentBuild > 0) return remote.build > currentBuild;
+    return remote.prerelease;
+  }
+
   static Future<Directory> downloadDir() async {
     final dir = Directory('${(await getApplicationSupportDirectory()).path}/updates');
     if (!dir.existsSync()) dir.createSync(recursive: true);
@@ -121,12 +147,19 @@ class AutoUpdateService {
   }
 
   /// 多源测速 → 换源 → Range 断点续传 → SHA-256 校验。
+  ///
+  /// [versionTag] 用于区分不同版本的同名 APK：旧版本下到一半的文件不会被
+  /// 新版本误当「已下载完成」直接拿去安装（例如 rc.3 → rc.5 同名同大小）。
   static Future<File> download(
     UpdateAsset asset, {
     void Function(int percent, int speedBps, String source)? onProgress,
+    String? versionTag,
   }) async {
     final dir = await downloadDir();
-    final dest = File('${dir.path}/$preferredAsset');
+    final prefix = (versionTag == null || versionTag.trim().isEmpty)
+        ? ''
+        : '${versionTag.trim()}-';
+    final dest = File('${dir.path}/$prefix$preferredAsset');
     final part = File('${dest.path}.part');
     final expectedSize = asset.size;
     String? digest = asset.digest;
@@ -245,14 +278,16 @@ class AutoUpdateService {
         .where((a) => a.name.isNotEmpty && a.downloadUrl.isNotEmpty)
         .toList();
     final name = o['name']?.toString();
+    final body = o['body']?.toString() ?? '';
     return UpdateRelease(
       tag: tag,
       version: _stripV(tag),
       title: (name == null || name.isEmpty) ? tag : name,
-      notes: o['body']?.toString() ?? '',
+      notes: body,
       pageUrl: o['html_url']?.toString() ?? '',
       prerelease: o['prerelease'] as bool? ?? false,
       assets: assets,
+      build: parseBuild(body),
     );
   }
 
@@ -292,6 +327,7 @@ class AutoUpdateService {
           prerelease: RegExp(r'-(rc|beta|alpha|pre)', caseSensitive: false)
               .hasMatch(tag),
           assets: assets,
+          build: parseBuild(notes),
         ));
       }
       return out;
@@ -597,6 +633,7 @@ class UpdateRelease {
     required this.pageUrl,
     required this.prerelease,
     required this.assets,
+    this.build = 0,
   });
 
   final String tag;
@@ -607,5 +644,12 @@ class UpdateRelease {
   final bool prerelease;
   final List<UpdateAsset> assets;
 
+  /// 由 CI 写入 Release 说明的递增 build 号（解析不到为 0）。
+  final int build;
+
   UpdateAsset? get bestApk => AutoUpdateService.pickBestApk(assets);
+
+  /// 展示给用户的更新说明：去掉 CI 用的隐藏 build 标记。
+  String get displayNotes =>
+      notes.replaceAll(RegExp(r'<!--\s*coui:build=\d+\s*-->'), '').trim();
 }

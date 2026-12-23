@@ -18,6 +18,7 @@ class UpdatePage extends StatefulWidget {
 
 class _UpdatePageState extends State<UpdatePage> {
   String _currentVersion = '…';
+  int _currentBuild = 0;
   bool _loading = true;
   bool _checking = false;
   UpdateRelease? _release;
@@ -28,7 +29,11 @@ class _UpdatePageState extends State<UpdatePage> {
   bool _includePrerelease = false;
 
   bool get _hasUpdate => _release != null &&
-      AutoUpdateService.isNewer(_release!.version, _currentVersion);
+      AutoUpdateService.isUpdateAvailable(
+        _release!,
+        currentVersion: _currentVersion,
+        currentBuild: _currentBuild,
+      );
 
   @override
   void initState() {
@@ -39,7 +44,12 @@ class _UpdatePageState extends State<UpdatePage> {
   Future<void> _init() async {
     try {
       final info = await PackageInfo.fromPlatform();
-      if (mounted) setState(() => _currentVersion = info.version);
+      if (mounted) {
+        setState(() {
+          _currentVersion = info.version;
+          _currentBuild = int.tryParse(info.buildNumber) ?? 0;
+        });
+      }
     } catch (_) {}
     _includePrerelease = await AutoUpdateService.getIncludePrerelease();
     await _check();
@@ -93,6 +103,7 @@ class _UpdatePageState extends State<UpdatePage> {
     try {
       final file = await AutoUpdateService.download(
         asset,
+        versionTag: _release?.tag,
         onProgress: (percent, speed, source) {
           if (mounted) {
             setState(() {
@@ -135,7 +146,7 @@ class _UpdatePageState extends State<UpdatePage> {
   String get _statusText {
     if (_loading) return '检查中…';
     if (_failureReason != null) return '未联网';
-    return _hasUpdate ? '有可用更新' : '已是最新';
+    return _hasUpdate ? '发现新版本' : '已是最新';
   }
 
   @override
@@ -264,7 +275,7 @@ class _UpdatePageState extends State<UpdatePage> {
   }
 
   Widget _buildNotesCard(ColorScheme scheme) {
-    final notes = _release?.notes.trim() ?? '';
+    final notes = _release?.displayNotes ?? '';
     return _CleanCard(
       radius: 24,
       padding: const EdgeInsets.all(18),

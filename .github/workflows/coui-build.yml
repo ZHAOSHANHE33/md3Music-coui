@@ -84,11 +84,47 @@ jobs:
       - name: Flutter analyze
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
+      # 在编译前先定下「下一个 -rc.N」与对应 build 号：
+      # - tag 由这里统一产出，发布步骤直接用，避免重复构建时撞 tag；
+      # - build 号逐 RC 递增（pubspec 的 +60 起），写进 Release 说明里的
+      #   `<!-- coui:build=N -->`，App 内自更新据此精确判断是否比已装的更新。
+      - name: Resolve next release tag and build number
+        id: ver
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          line="$(grep -m1 '^version:' pubspec.yaml | sed 's/^version:[[:space:]]*//')"
+          name="${line%%+*}"
+          base="${line##*+}"
+          [ -n "$base" ] || base=1
+          prefix="v${name}-rc."
+          maxn=0
+          for t in $(gh api --paginate "repos/${GITHUB_REPOSITORY}/tags?per_page=100" --jq '.[].name' 2>/dev/null || true); do
+            case "$t" in
+              "$prefix"*)
+                n="${t#"$prefix"}"
+                case "$n" in
+                  ''|*[!0-9]*) ;;
+                  *) if [ "$n" -gt "$maxn" ]; then maxn="$n"; fi ;;
+                esac
+                ;;
+            esac
+          done
+          n=$((maxn + 1))
+          build=$((base + n - 1))
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "tag=v${name}-rc.${n}" >> "$GITHUB_OUTPUT"
+          echo "Next release: v${name}-rc.${n}  build=${build}"
+
       - name: Build release APK (lite / arm64-v8a)
         run: |
           set -euo pipefail
           flutter build apk --release --flavor lite --split-per-abi \
-            --target-platform android-arm64
+            --target-platform android-arm64 \
+            --build-name="${{ steps.ver.outputs.name }}" \
+            --build-number="${{ steps.ver.outputs.build }}"
 
       - name: Rename and verify APK
         run: |
@@ -115,21 +151,22 @@ jobs:
       - name: Publish GitHub Release automatically
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.ver.outputs.tag }}
+          BUILD: ${{ steps.ver.outputs.build }}
         run: |
           set -euo pipefail
           apk="build/app/outputs/flutter-apk/MD3Music-standard-arm64-v8a.apk"
-          ver="$(grep -m1 '^version:' pubspec.yaml | sed 's/^version:[[:space:]]*//' | cut -d+ -f1)"
           # 本 fork 的构建一律发 Pre-release（-rc.N），与正式版稳定通道隔离
-          n=1
-          tag="v${ver}-rc.${n}"
-          while gh release view "$tag" >/dev/null 2>&1; do
-            n=$((n + 1))
-            tag="v${ver}-rc.${n}"
-          done
-          pre_args=(--prerelease)
+          tag="$TAG"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            # 并发 / 重跑兜底：同一 tag 已被占用时追加 run 号，绝不覆盖已有 Release
+            tag="${tag}-b${GITHUB_RUN_NUMBER}"
+          fi
           sha256sum "$apk" > "${apk}.sha256"
+          notes="COUI 凝光主题 · Android 16+ arm64-v8a · 固定签名可覆盖安装"
+          notes="${notes}"$'\n\n'"<!-- coui:build=${BUILD} -->"
           gh release create "$tag" "$apk" "${apk}.sha256" \
             --title "$tag" \
-            --notes "COUI 凝光主题 · Android 16+ arm64-v8a · 固定签名可覆盖安装" \
-            "${pre_args[@]}"
-          echo "published release: $tag"
+            --notes "$notes" \
+            --prerelease
+          echo "published release: $tag (build ${BUILD})"

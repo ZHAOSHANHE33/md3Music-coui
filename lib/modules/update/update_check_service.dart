@@ -112,7 +112,18 @@ class UpdateCheckService {
     if (release == null) return UpdateCheckOutcome.failed;
 
     final current = await _readCurrentVersion();
-    if (!isNewerRelease(release.version, current)) {
+    final bool numericNewer = isNewerRelease(release.version, current);
+    // COUI fork：预发布版（v6.5.3-rc.N）的 versionName 不带 -rc 后缀，
+    // 光靠数值比较会判成「已是最新」，同版本号 + 远端为 pre tag 时也提醒。
+    final remoteParts = parseReleaseVersion(release.version);
+    final localParts = parseReleaseVersion(current);
+    final bool sameVersionPrerelease =
+        !numericNewer &&
+        remoteParts != null &&
+        localParts != null &&
+        compareReleaseVersions(remoteParts, localParts) == 0 &&
+        RegExp(r'-(rc|beta|alpha|pre)', caseSensitive: false).hasMatch(release.tagName);
+    if (!numericNewer && !sameVersionPrerelease) {
       debugPrint(
         '[UpdateCheck] 已是最新（本地 ${current.isEmpty ? '未知' : current}，远端 ${release.version}）',
       );

@@ -2,7 +2,11 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
+import '../modules/player/full_player_route.dart';
+import '../providers/player_provider.dart';
+import '../widgets/smart_artwork_image.dart';
 import 'coui_effects.dart';
 import 'coui_theme.dart';
 
@@ -159,6 +163,7 @@ class _CouiNavigationBarState extends State<CouiNavigationBar> {
       padding: widget.margin,
       child: CouiGlassContainer(
         radius: 30,
+        elevated: true,
         padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 6),
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -180,9 +185,31 @@ class _CouiNavigationBarState extends State<CouiNavigationBar> {
                 height: 60,
                 child: Stack(
                   children: [
+                    // P2 近似融球：选中胶囊身后跟一颗柔光滴，随选中项滑动
                     AnimatedPositioned(
-                      duration: const Duration(milliseconds: 260),
-                      curve: Curves.easeOutCubic,
+                      duration: const Duration(milliseconds: 300),
+                      curve: Curves.easeOutBack,
+                      left: active * itemWidth + itemWidth / 2 - 28,
+                      top: 4,
+                      width: 56,
+                      height: 44,
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: RadialGradient(
+                              colors: [
+                                scheme.primary.withValues(alpha: 0.34),
+                                scheme.primary.withValues(alpha: 0.0),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    AnimatedPositioned(
+                      duration: const Duration(milliseconds: 320),
+                      curve: Curves.easeOutBack,
                       left: active * itemWidth + 3,
                       top: 6,
                       width: itemWidth - 6,
@@ -340,6 +367,7 @@ class CouiPlayerControls extends StatelessWidget {
         const SizedBox(height: 8),
         CouiGlassContainer(
           radius: 34,
+          elevated: true,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -487,6 +515,180 @@ class CouiTopBarFrostLayer extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+
+/// 5. 迷你播放器（COUI 版）：仿上游液态玻璃的悬浮胶囊形态 ——
+/// 64dp 高玻璃药丸、圆形封面、歌名/歌手、播放暂停 + 下一首、底部细进度线，
+/// 点击展开完整播放页。挂在底栏槽位里（迷你胶囊在上、导航胶囊在下）。
+class CouiMiniPlayer extends StatelessWidget {
+  const CouiMiniPlayer({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final ext = CouiThemeExtension.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final player = context.watch<PlayerProvider>();
+    final song = player.currentSong;
+    if (song == null || !ext.enabled) return const SizedBox.shrink();
+
+    final titleStyle = textTheme.bodyMedium?.copyWith(
+      color: scheme.onSurface,
+      fontWeight: FontWeight.w600,
+      letterSpacing: 0.1,
+    );
+    final subtitleStyle = textTheme.bodySmall?.copyWith(
+      color: scheme.onSurfaceVariant,
+    );
+    final contour = (ext.contourAlpha + 0.08).clamp(0.0, 1.0).toDouble();
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: CouiGlassContainer(
+        radius: 32,
+        elevated: true,
+        blurSigma: ext.blurSigma + 6,
+        contourAlpha: contour,
+        padding: EdgeInsets.zero,
+        child: SizedBox(
+          height: 64,
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(32),
+              onTap: () => openFullPlayer(context),
+              child: Stack(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Row(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(24),
+                          child: SizedBox(
+                            width: 48,
+                            height: 48,
+                            child: SmartArtworkImage(
+                              artworkUri: song.artworkUri,
+                              fallbackFilePath: song.localPath,
+                              songId: song.id,
+                              size: 48,
+                              borderRadius: 24,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                song.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: titleStyle,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                song.artist,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: subtitleStyle,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        _CouiMiniIconButton(
+                          icon: player.isPlaying
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded,
+                          iconSize: 30,
+                          onTap: () {
+                            if (player.isPlaying) {
+                              player.pause();
+                            } else {
+                              player.resume();
+                            }
+                          },
+                        ),
+                        _CouiMiniIconButton(
+                          icon: Icons.skip_next_rounded,
+                          iconSize: 26,
+                          onTap: () => player.next(),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Positioned(
+                    left: 22,
+                    right: 22,
+                    bottom: 6,
+                    height: 2.5,
+                    child: ValueListenableBuilder<Duration>(
+                      valueListenable: player.positionNotifier,
+                      builder: (context, position, _) {
+                        final duration = player.duration ?? Duration.zero;
+                        final double progress = duration.inMilliseconds > 0
+                            ? (position.inMilliseconds / duration.inMilliseconds)
+                                .clamp(0.0, 1.0)
+                                .toDouble()
+                            : 0.0;
+                        return ClipRRect(
+                          borderRadius: BorderRadius.circular(2),
+                          child: LayoutBuilder(
+                            builder: (context, constraints) => Stack(
+                              children: [
+                                Container(
+                                  color: scheme.onSurface.withValues(alpha: 0.12),
+                                ),
+                                Container(
+                                  width: constraints.maxWidth * progress,
+                                  color: scheme.primary,
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CouiMiniIconButton extends StatelessWidget {
+  const _CouiMiniIconButton({
+    required this.icon,
+    required this.onTap,
+    this.iconSize = 26,
+  });
+
+  final IconData icon;
+  final VoidCallback onTap;
+  final double iconSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: SizedBox(
+        width: 40,
+        height: 40,
+        child: Icon(icon, size: iconSize, color: scheme.onSurface),
       ),
     );
   }

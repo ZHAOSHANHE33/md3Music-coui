@@ -161,6 +161,7 @@ import 'providers/car_mode_provider.dart';
 import 'providers/listen_together_provider.dart';
 import 'services/kugou_server.dart';
 import 'widgets/dlna_casting_overlay.dart';
+import 'coui/coui_components.dart';
 import 'coui/coui_effects.dart';
 import 'coui/coui_theme.dart';
 
@@ -4231,7 +4232,11 @@ class _MainLayoutState extends State<_MainLayout>
               ),
             );
           },
-          child: const ImeCollapse(child: MiniPlayer()),
+          child: ImeCollapse(
+            child: context.read<ThemeProvider>().useCouiStyle
+                ? const CouiMiniPlayer()
+                : const MiniPlayer(),
+          ),
         );
       },
     );

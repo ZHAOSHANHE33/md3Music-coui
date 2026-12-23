@@ -4069,6 +4069,22 @@ class _SettingsPageState extends State<SettingsPage>
                 if (v) applyLiquidGlassEnabled(false, _settingsRepository);
               },
             ),
+            // 壁纸取色：上游「使用系统主题色」的便捷入口 —— 发现 / 收藏 /
+            // LaunchPad / 我的等所有页面都吃同一个 ThemeData colorScheme，
+            // 打开后全站配色随系统壁纸主色变化。
+            // search: 随壁纸取色 动态取色 莫奈 壁纸 主题色 COUI
+            AppSwitchTile(
+              title: const Text('随壁纸取色'),
+              subtitle: const Text('全站配色跟随系统壁纸主色（各页面统一生效）'),
+              value: _useDynamicColor,
+              onChanged: (v) {
+                setState(() {
+                  _useDynamicColor = v;
+                  if (v) _useCoverSeedColor = false;
+                });
+                context.read<ThemeProvider>().setUseDynamicColor(v);
+              },
+            ),
             ListTile(
               leading: const Icon(Icons.backup_rounded),
               title: const Text('登录信息导入导出'),

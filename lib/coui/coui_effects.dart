@@ -21,6 +21,7 @@ class CouiGlassContainer extends StatelessWidget {
     this.padding,
     this.margin,
     this.onTap,
+    this.elevated = false,
   });
 
   final Widget child;
@@ -33,6 +34,9 @@ class CouiGlassContainer extends StatelessWidget {
   final EdgeInsetsGeometry? padding;
   final EdgeInsetsGeometry? margin;
   final VoidCallback? onTap;
+
+  /// P2：Mesh 投影（三层柔和阴影）+ caustic 外光晕（玻璃边缘外溢的微光）。
+  final bool elevated;
 
   @override
   Widget build(BuildContext context) {
@@ -60,6 +64,17 @@ class CouiGlassContainer extends StatelessWidget {
         ),
       ),
     );
+
+    if (elevated) {
+      content = CustomPaint(
+        painter: _CouiElevationPainter(
+          radius: r,
+          isDark: ext.isDark,
+          tint: scheme.primary,
+        ),
+        child: content,
+      );
+    }
 
     content = CustomPaint(
       painter: _CouiContourPainter(radius: r, alpha: contour),
@@ -392,4 +407,53 @@ class _CouiAmbientPainter extends CustomPainter {
       old.spotlight != spotlight ||
       old.intensity != intensity ||
       old.contourAlpha != contourAlpha;
+}
+
+/// P2 近似：Mesh 投影 + caustic 外光晕。
+///
+/// - Mesh 投影：三层不同 blur 的柔和阴影叠出体积感（代替 COUI 原生多主体 mesh）；
+/// - caustic 外光晕：玻璃边缘外溢的一圈主题色微光，随壁纸/封面色变化。
+class _CouiElevationPainter extends CustomPainter {
+  const _CouiElevationPainter({
+    required this.radius,
+    required this.isDark,
+    required this.tint,
+  });
+
+  final double radius;
+  final bool isDark;
+  final Color tint;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final rr = RRect.fromRectAndRadius(rect, Radius.circular(radius));
+    const black = Color(0xFF000000);
+    final shadows = <(Offset, double, double)>[
+      (const Offset(0, 8), isDark ? 0.36 : 0.16, 18),
+      (const Offset(0, 3), isDark ? 0.24 : 0.10, 7),
+      (const Offset(0, 1), isDark ? 0.16 : 0.06, 2.5),
+    ];
+    for (final (offset, alpha, blur) in shadows) {
+      canvas.drawRRect(
+        rr.shift(offset),
+        Paint()
+          ..color = black.withValues(alpha: alpha)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, blur),
+      );
+    }
+    // caustic 外光晕：边缘外溢的一圈柔光
+    canvas.drawRRect(
+      rr.inflate(1.2),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3.2
+        ..color = tint.withValues(alpha: isDark ? 0.22 : 0.16)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _CouiElevationPainter old) =>
+      old.radius != radius || old.isDark != isDark || old.tint != tint;
 }
