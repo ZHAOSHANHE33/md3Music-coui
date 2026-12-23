@@ -122,6 +122,24 @@ class AutoUpdateService {
     return int.tryParse(m?.group(1) ?? '') ?? 0;
   }
 
+  /// CI 构建时通过 `--dart-define=COUI_BUILD=…` 注入的精确 build 号（0 = 未注入）。
+  static const int ciBuildOverride = int.fromEnvironment('COUI_BUILD');
+
+  /// 把 `PackageInfo.buildNumber`（即 APK 的 versionCode）还原成 CI build 号。
+  ///
+  /// 坑：Flutter `--split-per-abi` 会把产物 APK 的 versionCode 重写成
+  /// `versionCode * 1000 + ABI 序号`（arm64-v8a 为 2）。CI build 62 的包，
+  /// 系统 / PackageInfo 读到的是 62002；直接拿它和 Release 说明里的 build 号
+  /// （62、64…）比较，永远「已是最新」。这里去掉 ABI 千位偏移；
+  /// 新构建优先用编译期注入的 COUI_BUILD，连 ABI 偏移都不用猜。
+  static int installedBuildFrom(String buildNumber) {
+    if (ciBuildOverride > 0) return ciBuildOverride;
+    final raw = int.tryParse(buildNumber.trim()) ?? 0;
+    if (raw <= 0) return 0;
+    if (raw >= 1000) return raw ~/ 1000;
+    return raw;
+  }
+
   /// 是否提示有可用更新。修复「6.5.2 正式版号 > 6.5.2-rc.4」导致 pre 永远判「已是最新」：
   ///
   /// 1. 主版本号（数字部分）远端更高 → 有更新；更低 → 没有；

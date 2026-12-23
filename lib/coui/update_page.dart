@@ -50,7 +50,7 @@ class _UpdatePageState extends State<UpdatePage> {
       if (mounted) {
         setState(() {
           _currentVersion = info.version;
-          _currentBuild = int.tryParse(info.buildNumber) ?? 0;
+          _currentBuild = AutoUpdateService.installedBuildFrom(info.buildNumber);
         });
       }
     } catch (_) {}
@@ -194,8 +194,14 @@ class _UpdatePageState extends State<UpdatePage> {
                 _buildBanner(scheme, ext),
                 const SizedBox(height: 14),
                 _InfoCard(
-                  current: _currentVersion,
-                  latest: _release?.version,
+                  current: _currentBuild > 0
+                      ? '$_currentVersion ($_currentBuild)'
+                      : _currentVersion,
+                  latest: _release == null
+                      ? null
+                      : (_release!.build > 0
+                          ? '${_release!.version} (${_release!.build})'
+                          : _release!.version),
                   status: _statusText,
                   contourAlpha: ext.contourAlpha,
                 ),

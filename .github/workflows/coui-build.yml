@@ -124,7 +124,8 @@ jobs:
           flutter build apk --release --flavor lite --split-per-abi \
             --target-platform android-arm64 \
             --build-name="${{ steps.ver.outputs.name }}" \
-            --build-number="${{ steps.ver.outputs.build }}"
+            --build-number="${{ steps.ver.outputs.build }}" \
+            --dart-define=COUI_BUILD=${{ steps.ver.outputs.build }}
 
       - name: Rename and verify APK
         run: |
