@@ -89,11 +89,17 @@ class AutoUpdateService {
 
   /// 与 GhReleaseBoost SelfUpdater.compareVersions 完全一致。
   static int compareVersions(String lhs, String rhs) {
-    List<int> parts(String s) => _stripV(s)
-        .takeWhile((c) => (c.codeUnitAt(0) >= 48 && c.codeUnitAt(0) <= 57) || c == '.')
-        .split('.')
-        .map((e) => int.tryParse(e) ?? 0)
-        .toList();
+    List<int> parts(String s) {
+      final buf = StringBuffer();
+      for (final c in _stripV(s).codeUnits) {
+        if ((c >= 48 && c <= 57) || c == 46) {
+          buf.writeCharCode(c);
+        } else {
+          break;
+        }
+      }
+      return buf.toString().split('.').map((e) => int.tryParse(e) ?? 0).toList();
+    }
     final a = parts(lhs);
     final b = parts(rhs);
     final maxLen = a.length > b.length ? a.length : b.length;
