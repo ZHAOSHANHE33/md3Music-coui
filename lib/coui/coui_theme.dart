@@ -237,7 +237,7 @@ ThemeData couiApply(ThemeData base, {required bool enabled, required bool isDark
   return base.copyWith(
     // 保留上游已有扩展（不要用 [ext] 单元素覆盖掉它们），仅替换同名旧项。
     extensions: <ThemeExtension<dynamic>>[
-      ...base.extensions.where((e) => e is! CouiThemeExtension),
+      ...base.extensions.values.where((e) => e is! CouiThemeExtension),
       ext,
     ],
     cardTheme: (base.cardTheme ?? const CardThemeData()).copyWith(
