@@ -236,7 +236,6 @@ ThemeData couiApply(ThemeData base, {required bool enabled, required bool isDark
 
   return base.copyWith(
     extensions: <ThemeExtension<dynamic>>[
-      ...?base.extensions,
       ext,
     ],
     cardTheme: (base.cardTheme ?? const CardThemeData()).copyWith(

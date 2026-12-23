@@ -192,19 +192,14 @@ class _CouiNavItem extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (selected && destination.selectedIcon != null)
-                  Icon(
-                    destination.selectedIcon,
-                    size: 24,
-                    color: scheme.primary,
-                  )
-                else
-                  DefaultTextStyle.merge(
-                    style: TextStyle(
-                      color: selected ? scheme.primary : scheme.onSurfaceVariant,
-                    ),
-                    child: destination.icon,
+                DefaultTextStyle.merge(
+                  style: TextStyle(
+                    color: selected ? scheme.primary : scheme.onSurfaceVariant,
                   ),
+                  child: selected && destination.selectedIcon != null
+                      ? destination.selectedIcon!
+                      : destination.icon,
+                ),
                 const SizedBox(height: 3),
                 Text(
                   destination.label,
