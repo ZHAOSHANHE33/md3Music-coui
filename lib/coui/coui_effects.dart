@@ -1,7 +1,6 @@
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'coui_theme.dart';
 
@@ -116,7 +115,7 @@ class _CouiContourPainter extends CustomPainter {
     canvas.drawRect(
       rect,
       Paint()
-        ..shader = ui.LinearGradient(
+        ..shader = LinearGradient(
           colors: [
             Colors.white.withValues(alpha: alpha * 0.22),
             Colors.transparent,
@@ -239,7 +238,7 @@ class _CouiSpotlightPainter extends CustomPainter {
       spotRadius,
       Paint()
         ..blendMode = BlendMode.softLight
-        ..shader = ui.RadialGradient(
+        ..shader = RadialGradient(
           colors: [
             Colors.white.withValues(alpha: alpha),
             Colors.white.withValues(alpha: alpha * 0.35),

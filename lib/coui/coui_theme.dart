@@ -1,7 +1,6 @@
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// COUI 凝光视效风格层（P0）。
 ///
@@ -183,7 +182,7 @@ class CouiSquircleBorder extends ShapeBorder {
       canvas.drawRect(
         rect,
         Paint()
-          ..shader = ui.LinearGradient(
+          ..shader = LinearGradient(
             colors: [
               Colors.white.withValues(alpha: contourAlpha * 0.35),
               Colors.transparent,
@@ -201,6 +200,9 @@ class CouiSquircleBorder extends ShapeBorder {
       canvas.drawPath(path, side.toPaint());
     }
   }
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.all(side.width);
 
   @override
   ShapeBorder scale(double t) => CouiSquircleBorder(
@@ -234,7 +236,7 @@ ThemeData couiApply(ThemeData base, {required bool enabled, required bool isDark
 
   return base.copyWith(
     extensions: <ThemeExtension<dynamic>>[
-      ...base.extensions,
+      ...?base.extensions,
       ext,
     ],
     cardTheme: (base.cardTheme ?? const CardThemeData()).copyWith(

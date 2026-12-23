@@ -1,6 +1,6 @@
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'coui_effects.dart';
 import 'coui_theme.dart';
@@ -192,11 +192,19 @@ class _CouiNavItem extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  selected ? (destination.selectedIcon ?? destination.icon) : destination.icon,
-                  size: 24,
-                  color: selected ? scheme.primary : scheme.onSurfaceVariant,
-                ),
+                if (selected && destination.selectedIcon != null)
+                  Icon(
+                    destination.selectedIcon,
+                    size: 24,
+                    color: scheme.primary,
+                  )
+                else
+                  DefaultTextStyle.merge(
+                    style: TextStyle(
+                      color: selected ? scheme.primary : scheme.onSurfaceVariant,
+                    ),
+                    child: destination.icon,
+                  ),
                 const SizedBox(height: 3),
                 Text(
                   destination.label,

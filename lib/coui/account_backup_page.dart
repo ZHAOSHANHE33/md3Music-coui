@@ -1,4 +1,7 @@
-import 'package:flutter/material.dart';
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -34,7 +37,7 @@ class _AccountBackupPageState extends State<AccountBackupPage> {
           .length;
       if (shareFile) {
         await Share.shareXFiles(
-          [XFile.fromData(text.codeUnits, name: 'md3music-account-backup.json', mimeType: 'application/json')],
+          [XFile.fromData(Uint8List.fromList(utf8.encode(text)), name: 'md3music-account-backup.json', mimeType: 'application/json')],
           subject: 'MD3Music 登录备份',
         );
       } else {
