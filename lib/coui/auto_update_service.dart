@@ -63,9 +63,15 @@ class AutoUpdateService {
     return latest;
   }
 
+  static String _stripV(String s) {
+    var r = s.trim();
+    if (r.startsWith('v') || r.startsWith('V')) r = r.substring(1);
+    return r;
+  }
+
   /// 与 GhReleaseBoost SelfUpdater.compareVersions 完全一致。
   static int compareVersions(String lhs, String rhs) {
-    List<int> parts(String s) => s.trim().removePrefix('v').removePrefix('V')
+    List<int> parts(String s) => _stripV(s)
         .takeWhile((c) => (c.codeUnitAt(0) >= 48 && c.codeUnitAt(0) <= 57) || c == '.')
         .split('.')
         .map((e) => int.tryParse(e) ?? 0)
@@ -217,7 +223,7 @@ class AutoUpdateService {
     final name = o['name']?.toString();
     return UpdateRelease(
       tag: tag,
-      version: tag.removePrefix('v').removePrefix('V'),
+      version: _stripV(tag),
       title: (name == null || name.isEmpty) ? tag : name,
       notes: o['body']?.toString() ?? '',
       pageUrl: o['html_url']?.toString() ?? '',
@@ -255,7 +261,7 @@ class AutoUpdateService {
         final assets = await _fetchExpandedAssets(tag);
         out.add(UpdateRelease(
           tag: tag,
-          version: tag.removePrefix('v').removePrefix('V'),
+          version: _stripV(tag),
           title: title,
           notes: notes,
           pageUrl: 'https://github.com/$owner/$repo/releases/tag/$tag',
@@ -393,7 +399,7 @@ class AutoUpdateService {
         req.headers.set('Range', 'bytes=0-${_probeBytes - 1}');
         req.headers.set('User-Agent', 'MD3Music-COUI-Updater');
         final resp = await req.close().timeout(const Duration(seconds: _probeTimeoutMs));
-        final data = await resp.content
+        final data = await resp
             .timeout(const Duration(seconds: _probeTimeoutMs))
             .fold<BytesBuilder>(BytesBuilder(), (b, chunk) => b..add(chunk))
             .then((b) => b.takeBytes());
@@ -447,7 +453,7 @@ class AutoUpdateService {
         if (start == 0) {
           raf.truncateSync(0);
         } else {
-          raf.positionSync = start;
+          raf.setPositionSync(start);
         }
         var written = start;
         final total = expectedSize > 0
@@ -457,7 +463,7 @@ class AutoUpdateService {
         var windowAt = DateTime.now().millisecondsSinceEpoch;
         var windowBytes = 0;
         var speed = 0;
-        await for (final chunk in resp.content) {
+        await for (final chunk in resp) {
           raf.writeFromSync(chunk);
           written += chunk.length;
           windowBytes += chunk.length;
@@ -468,7 +474,7 @@ class AutoUpdateService {
             windowBytes = 0;
           }
           if (total > 0) {
-            final pct = ((written * 100) ~/ total).clamp(0, 100);
+            final pct = ((written * 100) ~/ total).clamp(0, 100).toInt();
             if (pct != lastPercent) {
               lastPercent = pct;
               onProgress?.call(pct, speed, source.label);
@@ -503,7 +509,7 @@ class AutoUpdateService {
   }
 
   static bool _sha256Matches(File file, String hex) {
-    final expected = hex.removePrefix('sha256:').trim().toLowerCase();
+    final expected = (hex.startsWith('sha256:') ? hex.substring(7) : hex).trim().toLowerCase();
     if (expected.length != 64) return true;
     final actual = sha256.convert(file.readAsBytesSync()).toString();
     return actual == expected;
