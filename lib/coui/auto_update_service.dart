@@ -127,17 +127,20 @@ class AutoUpdateService {
 
   /// 把 `PackageInfo.buildNumber`（即 APK 的 versionCode）还原成 CI build 号。
   ///
-  /// 坑：Flutter `--split-per-abi` 会把产物 APK 的 versionCode 重写成
-  /// `versionCode * 1000 + ABI 序号`（arm64-v8a 为 2）。CI build 62 的包，
-  /// 系统 / PackageInfo 读到的是 62002；直接拿它和 Release 说明里的 build 号
-  /// （62、64…）比较，永远「已是最新」。这里去掉 ABI 千位偏移；
-  /// 新构建优先用编译期注入的 COUI_BUILD，连 ABI 偏移都不用猜。
+  /// 坑：Flutter `--split-per-abi` 会给每个 ABI 的 APK 重写 versionCode：
+  /// `ABI 序号 * 1000 + 原始 versionCode`（arm64-v8a = 2，所以 CI build 62
+  /// 的包装到手机上 versionCode 是 2062；上游 6.5.0+57 是 2057，可互相印证）。
+  /// 直接拿 versionCode 和 Release 说明里的 build 号（62、64…）比，2062 > 64
+  /// 永不成立，界面就卡在「已是最新」、「下载更新」置灰。
+  /// 这里剥掉 ABI 偏移；旧版 Flutter 的 `versionCode * 1000 + ABI 序号`
+  /// （≥ 10000）也一并兼容。新构建优先用编译期注入的 COUI_BUILD，连偏移都不用猜。
   static int installedBuildFrom(String buildNumber) {
     if (ciBuildOverride > 0) return ciBuildOverride;
     final raw = int.tryParse(buildNumber.trim()) ?? 0;
     if (raw <= 0) return 0;
-    if (raw >= 1000) return raw ~/ 1000;
-    return raw;
+    if (raw < 1000) return raw;
+    if (raw < 10000) return raw % 1000;
+    return raw ~/ 1000;
   }
 
   /// 是否提示有可用更新。修复「6.5.2 正式版号 > 6.5.2-rc.4」导致 pre 永远判「已是最新」：
