@@ -1356,28 +1356,38 @@ class _SettingsPageState extends State<SettingsPage>
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      // 选项已有 6 个：默认 9/16 屏高在手机上会把最后一项（鲸鱼娘）裁掉，
+      // 所以放开高度上限并让列表可滚动，矮屏 / 横屏都能选到最后一项。
+      isScrollControlled: true,
       builder: (sheetCtx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.sm,
-                AppSpacing.lg,
-                AppSpacing.sm,
-              ),
-              child: Text(
-                '选择桌面图标（切换后桌面图标立即生效，不打断播放）',
-                style: Theme.of(sheetCtx).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(sheetCtx).colorScheme.onSurfaceVariant,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.8,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.sm,
+                    AppSpacing.lg,
+                    AppSpacing.sm,
+                  ),
+                  child: Text(
+                    '选择桌面图标（切换后桌面图标立即生效，不打断播放）',
+                    style: Theme.of(sheetCtx).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(sheetCtx).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
                 ),
-              ),
+                for (final variant in AppIconService.variants)
+                  _buildAppIconOption(sheetCtx, variant),
+                const SizedBox(height: AppSpacing.sm),
+              ],
             ),
-            for (final variant in AppIconService.variants)
-              _buildAppIconOption(sheetCtx, variant),
-            const SizedBox(height: AppSpacing.sm),
-          ],
+          ),
         ),
       ),
     );
