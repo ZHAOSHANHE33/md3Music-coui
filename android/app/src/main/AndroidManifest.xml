@@ -38,12 +38,12 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- USB 独占输出：声明 USB Host 能力（非必需，无 USB 口的设备也可安装） -->
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
+    <!-- COUI 凝光：ColorOS 通知栏 / 锁屏播放卡片写死读取 application icon，
+         不随 activity-alias 切换。把鲸鱼娘图标设为 application 级默认图标，
+         原默认猫娘图标保留在 @mipmap/ic_launcher 供 LauncherModernIcon 使用。 -->
     <application
         android:label="@string/app_name"
         android:name="${applicationName}"
-        <!-- COUI 凝光：ColorOS 通知栏 / 锁屏播放卡片写死读取 application icon，
-             不随 activity-alias 切换。把鲸鱼娘图标设为 application 级默认图标，
-             原默认猫娘图标保留在 @mipmap/ic_launcher 供 LauncherModernIcon 使用。 -->
         android:icon="@drawable/ic_launcher_whale_maid"
         android:allowBackup="false"
         android:requestLegacyExternalStorage="true"
