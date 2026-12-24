@@ -11,6 +11,7 @@ import 'package:prism_ui/prism_ui.dart' as prism;
 
 import '../../core/theme/motion_constants.dart';
 import '../../coui/coui_components.dart';
+import '../../coui/coui_player_glow.dart';
 import '../../core/build_flags.dart';
 import '../../core/glass/glass_mode.dart';
 import '../../core/glass/glass_style.dart';
@@ -161,6 +162,8 @@ class _SecondaryMiniPlayerHostState extends State<SecondaryMiniPlayerHost> {
         kGlassStyleOverrides,
         // 「播放条下沉」开关：胶囊槽位的 dockRaise 读的是它的快照，切换时靠这里重建。
         kMiniPlayerScrollSinkEnabled,
+        // COUI 凝光开关：关闭时走悬浮玻璃/Pad 胶囊；开启时回落常驻形态。
+        kCouiStyleOn,
       ]),
       builder: (context, child) {
         // 沉浸态（封面流横屏全屏浏览）：不渲染任何播放器，保持全屏无遮挡
@@ -171,7 +174,13 @@ class _SecondaryMiniPlayerHostState extends State<SecondaryMiniPlayerHost> {
         //   决定，二级页面恒用悬浮条，见 [_buildHost]）；
         // - 关：底部常驻播放条（主页由 shell 承载，二级页面由本宿主补上同一条），
         //   保证任何页面都有播放器、且两种形态下不出现两套并存。
-        if (kSecondaryPlayerEnabled.value) return _buildHost(context, child!);
+        //
+        // COUI 凝光：底部播放条固定由常驻形态承载（与 COUI 底栏同宽居中；悬浮
+        // 胶囊按玻璃宽屏同排 / Pad 右停靠几何会与 COUI 底栏错位，液态玻璃开关
+        // 还会强制打开悬浮播放器），因此 COUI 开启时不进入悬浮宿主。
+        if (!kCouiStyleOn.value && kSecondaryPlayerEnabled.value) {
+          return _buildHost(context, child!);
+        }
         return _buildBottomBarFallback(context, child!);
       },
       child: widget.child,

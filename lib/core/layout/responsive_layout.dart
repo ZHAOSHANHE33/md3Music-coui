@@ -1373,27 +1373,13 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold>
         ),
         floatingActionButton: widget.floatingActionButton,
         bottomNavigationBar: coui
-            // COUI 凝光底栏：常驻 MiniPlayer 与悬浮胶囊上下合并进同一槽位，
-            // 与毛玻璃/液态玻璃一致，避免胶囊盖住播放条；Scaffold 经 extendBody
-            // 把整条槽位高度补给 body，滚动内容不再被遮挡。
-            ? Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  // COUI 迷你播放器自带悬浮玻璃胶囊（CouiMiniPlayer），不再套
-                  // 通栏 BottomChromeFrostBar；两层胶囊上下排布。
-                  // 胶囊随滚动收起时播放器落到最底，需让出手势条净空。
-                  if (frostLeading != null)
-                    Padding(
-                      padding: EdgeInsets.only(
-                        bottom: chromeHidden
-                            ? MediaQuery.of(context).padding.bottom
-                            : 0,
-                      ),
-                      child: frostLeading,
-                    ),
-                  if (!chromeHidden) _buildCouiDock(collapse),
-                ],
+            // COUI 凝光底栏：常驻 MiniPlayer 与悬浮胶囊统一进同一槽位。
+            // 竖屏 / 窄屏上下叠放；Pad 横屏两者并排（见 [_buildCouiBottomBar]）。
+            // Scaffold 经 extendBody 把整条槽位高度补给 body，滚动内容不被遮挡。
+            ? _buildCouiBottomBar(
+                collapse: collapse,
+                chromeHidden: chromeHidden,
+                leading: frostLeading,
               )
             : frost
             // 始终保持非空包装（即便 leading 与导航栏都不可见、栏高为 0）：
@@ -1428,6 +1414,78 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold>
                 ),
               ),
       ),
+    );
+  }
+
+  /// COUI 凝光底部区域：常驻迷你播放器 + 悬浮导航胶囊。
+  ///
+  /// - 竖屏 / 窄屏：上下叠放（播放条在上、底栏在下，两侧 16dp 内缩）；
+  /// - Pad 横屏：两者并排成一行（播放条在左、底栏在右）整组居中，左右各 16dp
+  ///   留白、中间 12dp 间距；两枚胶囊同宽（上限 [kCouiWideBarMaxWidth]），
+  ///   高度不同按**可见卡片底边**对齐。更符合横屏直觉，也省掉整段叠放高度。
+  Widget _buildCouiBottomBar({
+    required double collapse,
+    required bool chromeHidden,
+    required Widget? leading,
+  }) {
+    final mq = MediaQuery.of(context);
+    final double available =
+        mq.size.width - BottomChromeDimens.capsuleSideInset * 2;
+    const double gap = 12.0;
+    final double half = (available - gap) / 2;
+    final double unit = kCouiWideBarMaxWidth < half
+        ? kCouiWideBarMaxWidth
+        : half;
+    final bool wideRow =
+        isPadLayout(context) &&
+        mq.size.width > mq.size.height &&
+        leading != null &&
+        unit >= 280;
+    if (wideRow) {
+      final double rawBottom = glassSystemBottomInset(mq);
+      final double bottomMargin = rawBottom > 12 ? rawBottom : 12;
+      // 导航槽位盒里，可见药丸底边距槽位底 = bottomMargin + 投影空间；
+      // CouiMiniPlayer 自带 8dp 底部内边距，补差值让两枚胶囊可见底边齐平。
+      final double leadBottom = bottomMargin + _kDockShadowRoom - 8.0;
+      // 收起期间底栏槽位高度收缩到 0（药丸被推出屏幕、槽位内裁光），胶囊仍
+      // 停在并排时的左位不重新居中 —— 否则返回一级页起步那一帧胶囊会横向跳。
+      return Padding(
+        padding: EdgeInsets.only(bottom: chromeHidden ? mq.padding.bottom : 0),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: <Widget>[
+            SizedBox(
+              width: unit,
+              child: Padding(
+                padding: EdgeInsets.only(
+                  bottom: leadBottom < 0 ? 0 : leadBottom,
+                ),
+                child: leading,
+              ),
+            ),
+            const SizedBox(width: gap),
+            SizedBox(width: unit, child: _buildCouiDock(collapse)),
+          ],
+        ),
+      );
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        // COUI 迷你播放器自带悬浮玻璃胶囊（CouiMiniPlayer），不再套
+        // 通栏 BottomChromeFrostBar；两层胶囊上下排布。
+        // 胶囊随滚动收起时播放器落到最底，需让出手势条净空。
+        if (leading != null)
+          Padding(
+            padding: EdgeInsets.only(
+              bottom: chromeHidden ? mq.padding.bottom : 0,
+            ),
+            child: leading,
+          ),
+        if (!chromeHidden) _buildCouiDock(collapse),
+      ],
     );
   }
 

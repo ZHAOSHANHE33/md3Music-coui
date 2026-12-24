@@ -164,6 +164,7 @@ import 'services/kugou_server.dart';
 import 'widgets/dlna_casting_overlay.dart';
 import 'coui/coui_components.dart';
 import 'coui/coui_effects.dart';
+import 'coui/coui_player_glow.dart';
 import 'coui/coui_theme.dart';
 
 /// 形态交棒取证日志的生效档（debug + profile）。
@@ -2279,6 +2280,10 @@ class _MainLayoutState extends State<_MainLayout>
       reverseCurve: M3ExpressiveMotion.chromeRiseEasing,
     );
     kSecondaryPlayerEnabled.addListener(_syncMiniPlayerHide);
+    // COUI 凝光开启/关闭会切换底部播放条的承载形态（见 _buildResidentMiniPlayer），
+    // 显隐目标需同步重算。
+    kCouiStyleOn.addListener(_syncMiniPlayerHide);
+    kCouiStyleOn.addListener(_onBarFormSettingChanged);
     kSuppressResidentMiniPlayer.addListener(_syncMiniPlayerHide);
     // 形态交叉过渡：目标由纯函数 [resolveBottomBarFormTarget] 给出（三项输入见
     // [_resolveBarFormTargetIsCapsule]）。初值按目标定端点（启动即处于胶囊形态时
@@ -2518,6 +2523,8 @@ class _MainLayoutState extends State<_MainLayout>
     _tickerModeNotifier?.removeListener(_onTickerModeChanged);
     _tickerModeNotifier = null;
     kSecondaryPlayerEnabled.removeListener(_syncMiniPlayerHide);
+    kCouiStyleOn.removeListener(_syncMiniPlayerHide);
+    kCouiStyleOn.removeListener(_onBarFormSettingChanged);
     kSuppressResidentMiniPlayer.removeListener(_syncMiniPlayerHide);
     kCoverFlowImmersiveActive.removeListener(_syncMiniPlayerHide);
     _miniPlayerHideController.dispose();
@@ -3458,7 +3465,12 @@ class _MainLayoutState extends State<_MainLayout>
                     frost: frostBottomBar,
                   ),
                   bottomChromeLeading:
-                      frostBottomBar ? _buildResidentMiniPlayer() : null,
+                      frostBottomBar &&
+                          (!useCouiStyle ||
+                              context.read<PlayerProvider>().currentSong !=
+                                  null)
+                      ? _buildResidentMiniPlayer()
+                      : null,
                 ),
         ),
       ),
@@ -3744,7 +3756,7 @@ class _MainLayoutState extends State<_MainLayout>
   /// - [kSuppressResidentMiniPlayer] **且** [_secondaryPageOnTop]：二级路由形态的设置页
   ///   停在当前 tab 栈顶时收起，合取的必要性见该 notifier 的文档。
   bool get _residentMiniPlayerHidden =>
-      kSecondaryPlayerEnabled.value ||
+      (kSecondaryPlayerEnabled.value && !kCouiStyleOn.value) ||
       kCoverFlowImmersiveActive.value ||
       (kSuppressResidentMiniPlayer.value && _secondaryPageOnTop);
 
@@ -3791,6 +3803,10 @@ class _MainLayoutState extends State<_MainLayout>
     // tv: TV 版强制关闭悬浮形态（[kSecondaryPlayerEnabled] 在 TV 载入时被钉成
     // false），本机制整段惰性 —— 目标恒 0、进度恒 0、浮层恒不渲染。
     if (kTvBuild) return false;
+    // COUI 凝光：底部播放条固定走常驻胶囊布局（见 SecondaryMiniPlayerHost.build
+    // 与 _buildResidentMiniPlayer），不存在常驻条 ↔ 悬浮胶囊的形态交棒；玻璃
+    // 开关强制打开悬浮播放器时也不进入该形态。
+    if (kCouiStyleOn.value) return false;
     final tabs = context.read<TabConfigProvider>().visibleTabs;
     final tab = tabs.isEmpty
         ? null
@@ -4224,10 +4240,13 @@ class _MainLayoutState extends State<_MainLayout>
   /// 毛玻璃形态作为 `ResponsiveScaffold.bottomChromeLeading` 放进底栏顶部。
   Widget _buildResidentMiniPlayer() {
     return ListenableBuilder(
-      listenable: kSecondaryPlayerEnabled,
+      listenable: Listenable.merge([kSecondaryPlayerEnabled, kCouiStyleOn]),
       builder: (context, _) {
         // 悬浮播放器形态：常驻条不存在（形态切换保持瞬时，与原行为一致）。
-        if (kSecondaryPlayerEnabled.value) {
+        // COUI 凝光例外：底部播放条固定由常驻形态承载（与 COUI 底栏同宽居中；
+        // 悬浮胶囊按玻璃 / Pad 几何会与 COUI 底栏错位），不因悬浮开关隐藏。
+        final bool coui = kCouiStyleOn.value;
+        if (kSecondaryPlayerEnabled.value && !coui) {
           return const SizedBox.shrink();
         }
         return AnimatedBuilder(
@@ -4245,9 +4264,7 @@ class _MainLayoutState extends State<_MainLayout>
             );
           },
           child: ImeCollapse(
-            child: context.read<ThemeProvider>().useCouiStyle
-                ? const CouiMiniPlayer()
-                : const MiniPlayer(),
+            child: coui ? const CouiMiniPlayer() : const MiniPlayer(),
           ),
         );
       },
