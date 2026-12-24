@@ -265,8 +265,10 @@ class MD3MusicMediaSessionService : MediaSessionService(), AudioPlayer.ActiveMed
             // 按机型选择：非 Flyme 机型直接原样透传 Callback，语义与 media3 默认 Provider
             // 完全一致（只多了上面那行小图标），绝不包装/改写通知对象。
             if (!FlymeLyricBridge.isSupported()) {
-                return delegate.createNotification(
-                    mediaSession, customLayout, actionFactory, onNotificationChangedCallback
+                return withWhaleLargeIcon(
+                    delegate.createNotification(
+                        mediaSession, customLayout, actionFactory, onNotificationChangedCallback
+                    )
                 )
             }
             // fork 的 MediaNotificationManager 会把这个 Callback 直接交给 delegate，
@@ -284,7 +286,25 @@ class MD3MusicMediaSessionService : MediaSessionService(), AudioPlayer.ActiveMed
                 mediaSession, customLayout, actionFactory, wrapped
             )
             FlymeLyricBridge.attach(context, result.notificationId, result.notification)
-            return result
+            return withWhaleLargeIcon(result)
+        }
+
+        /**
+         * ColorOS 在下拉通知栏 / 锁屏播放卡片的应用图标位显示彩色图案（application icon），
+         * 不读单色 smallIcon。切到鲸鱼娘且当前通知没有专辑封面时，把 largeIcon 补成
+         * 鲸鱼娘彩色图标；直接改字段而不重建 Notification，完整保留 media3 的 MediaStyle。
+         */
+        private fun withWhaleLargeIcon(result: MediaNotification): MediaNotification {
+            val n = result.notification
+            if (n.largeIcon != null) return result
+            val bitmap = AppIconState.largeIconBitmap(context) ?: return result
+            return runCatching {
+                android.app.Notification::class.java
+                    .getDeclaredField("largeIcon")
+                    .apply { isAccessible = true }
+                    .set(n, bitmap)
+                result
+            }.getOrDefault(result)
         }
 
         override fun handleCustomCommand(

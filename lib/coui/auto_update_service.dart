@@ -196,6 +196,20 @@ class AutoUpdateService {
     return dir;
   }
 
+  /// 清理 updates 目录下遗留的 APK / .part 安装包（安装完成或换版本时调用）。
+  static Future<void> cleanupDownloads() async {
+    try {
+      final dir = await downloadDir();
+      for (final entity in dir.listSync()) {
+        if (entity is File &&
+            (entity.path.endsWith(preferredAsset) ||
+                entity.path.endsWith('$preferredAsset.part'))) {
+          entity.deleteSync();
+        }
+      }
+    } catch (_) {}
+  }
+
   /// 多源测速 → 换源 → Range 断点续传 → SHA-256 校验。
   ///
   /// [versionTag] 用于区分不同版本的同名 APK：旧版本下到一半的文件不会被

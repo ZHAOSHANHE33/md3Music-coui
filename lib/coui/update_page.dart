@@ -124,7 +124,10 @@ class _UpdatePageState extends State<UpdatePage> {
         },
       );
       final ok = await AutoUpdateService.installApk(file);
-      if (mounted && !ok) {
+      if (ok) {
+        // 安装已发起：清理本次及历史遗留的 APK，避免长期占用应用支持目录
+        await AutoUpdateService.cleanupDownloads();
+      } else if (mounted) {
         _toast('已下载 APK，请手动打开安装：${file.path}');
       }
     } catch (e) {
