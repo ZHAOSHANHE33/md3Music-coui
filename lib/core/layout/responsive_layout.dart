@@ -67,6 +67,10 @@ const Duration kBottomChromeToggleDuration = Duration(milliseconds: 500);
 /// 会切掉底部 8dp、把「底边距 = max(21, 手势条)」压成 13dp。
 const double _kDockShadowRoom = 8.0;
 
+/// COUI 导航胶囊的可见高度（dp）：内容 60 + `CouiGlassContainer` 上下各 6
+/// 内边距 = 72。底栏槽位高度与并排时的底边基线都按它算（见 [_buildCouiDock]）。
+const double _kCouiNavPillHeight = 72.0;
+
 /// 滚动跟手收起的**松手吸附**时长。
 ///
 /// 只有「手指松开 → 落到最近端点」这一段走这条动画；拖动期间由手指 1:1 推进，
@@ -1419,10 +1423,23 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold>
 
   /// COUI 凝光底部区域：常驻迷你播放器 + 悬浮导航胶囊。
   ///
-  /// - 竖屏 / 窄屏：上下叠放（播放条在上、底栏在下，两侧 16dp 内缩）；
-  /// - Pad 横屏：两者并排成一行（播放条在左、底栏在右）整组居中，左右各 16dp
-  ///   留白、中间 12dp 间距；两枚胶囊同宽（上限 [kCouiWideBarMaxWidth]），
-  ///   高度不同按**可见卡片底边**对齐。更符合横屏直觉，也省掉整段叠放高度。
+  /// - 竖屏 / 窄屏：上下叠放（播放条在上、底栏在下，两侧 16dp 内缩、同宽同中心）；
+  /// - Pad 横屏：两者并排成一行（播放条在左、底栏在右）整组水平居中，
+  ///   两枚胶囊**等宽、可见底边齐平**（宽度都等于 `unit`，整组
+  ///   `unit × 2 + 12` 居中，因此左右留白严格相等）。
+  ///
+  /// 并排几何说明（v6.6.5 修对齐）：
+  /// - 槽位宽：`unit = min(480, (屏宽 − 2×16 − 12) / 2)`，整组 `2×unit + 12`
+  ///   水平居中，左右槽位外缘留白严格相等；
+  /// - 可见宽：`unit − 2 × [_kDockShadowRoom]`，两枚胶囊严格等宽（壳层通过
+  ///   [CouiBarInset] 接管 [CouiMiniPlayer] 的外边距，导航胶囊由 `margin`
+  ///   给同一份值，不再各自叠加自带的 16dp）；
+  /// - 可见底边：两枚胶囊都落在距屏幕底 `bottomMargin` 的同一条基线上
+  ///   （导航胶囊由槽位底距保证；播放胶囊由外层 `Padding(bottom: bottomMargin)`
+  ///   保证，并通过 [CouiBarInset] 去掉自身 8dp 底部内边距）；
+  /// - 投影空间：胶囊外侧各留 [_kDockShadowRoom] 的透明余量，投影 / 光晕绘制
+  ///   被裁到胶囊外侧（见 coui_effects.dart），既不渗进玻璃体发灰，也不会被
+  ///   槽位裁出硬边。
   Widget _buildCouiBottomBar({
     required double collapse,
     required bool chromeHidden,
@@ -1444,9 +1461,6 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold>
     if (wideRow) {
       final double rawBottom = glassSystemBottomInset(mq);
       final double bottomMargin = rawBottom > 12 ? rawBottom : 12;
-      // 导航槽位盒里，可见药丸底边距槽位底 = bottomMargin + 投影空间；
-      // CouiMiniPlayer 自带 8dp 底部内边距，补差值让两枚胶囊可见底边齐平。
-      final double leadBottom = bottomMargin + _kDockShadowRoom - 8.0;
       // 收起期间底栏槽位高度收缩到 0（药丸被推出屏幕、槽位内裁光），胶囊仍
       // 停在并排时的左位不重新居中 —— 否则返回一级页起步那一帧胶囊会横向跳。
       return Padding(
@@ -1458,14 +1472,19 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold>
             SizedBox(
               width: unit,
               child: Padding(
-                padding: EdgeInsets.only(
-                  bottom: leadBottom < 0 ? 0 : leadBottom,
+                padding: EdgeInsets.only(bottom: bottomMargin),
+                child: CouiBarInset(
+                  horizontal: _kDockShadowRoom,
+                  bottom: 0,
+                  child: leading,
                 ),
-                child: leading,
               ),
             ),
             const SizedBox(width: gap),
-            SizedBox(width: unit, child: _buildCouiDock(collapse)),
+            SizedBox(
+              width: unit,
+              child: _buildCouiDock(collapse, wide: true),
+            ),
           ],
         ),
       );
@@ -1499,12 +1518,22 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold>
   /// TV 已被 [kLiquidGlassSupported] 排除，故这里不接 TV 焦点包装。
   /// COUI 凝光悬浮底栏：与 GhReleaseBoost 的 COUI-Kit NavigationBar 同构。
   /// 借用玻璃 Dock 的槽位/下沉/安全区几何，使正文从胶囊下方穿过被真实模糊。
-  Widget _buildCouiDock(double collapse) {
+  ///
+  /// 槽位高 = 可见药丸 [_kCouiNavPillHeight]（内容 60 + 上下各 6 内边距）
+  /// + 顶部投影余量 [_kDockShadowRoom] + 底部留白 `bottomMargin`
+  /// （`max(手势条, 12)`）。可见药丸的**底边**恒落在距屏幕底 `bottomMargin`
+  /// 的基线上，与并排的迷你播放器胶囊同一条线（见 [_buildCouiBottomBar]）。
+  ///
+  /// [wide] 为 true 时是并排槽位：左右各留 [_kDockShadowRoom] 作投影余量，
+  /// 可见宽与迷你胶囊严格相等（两者同为 `unit − 2 × _kDockShadowRoom`）。
+  Widget _buildCouiDock(double collapse, {bool wide = false}) {
     final mq = MediaQuery.of(context);
     final double rawBottom = glassSystemBottomInset(mq);
-    const double capsuleHeight = 60;
     final double bottomMargin = rawBottom > 12 ? rawBottom : 12;
-    final double slotHeight = capsuleHeight + bottomMargin + _kDockShadowRoom;
+    const double pillHeight = _kCouiNavPillHeight;
+    final double topRoom = _kDockShadowRoom;
+    final double sideRoom = wide ? _kDockShadowRoom : 16.0;
+    final double slotHeight = pillHeight + topRoom + bottomMargin;
     glassDockSlotHeight = slotHeight;
     final MediaQueryData dockData = mq.copyWith(
       padding: mq.padding.copyWith(bottom: rawBottom),
@@ -1518,6 +1547,9 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold>
         child: MediaQuery(
           data: dockData,
           child: CouiNavigationBar(
+            // 底部留白由外层槽位统一给出（可见底边距 = bottomMargin）；
+            // 顶部 topRoom 是留给胶囊外侧投影 / 光晕的透明余量。
+            margin: EdgeInsets.fromLTRB(sideRoom, topRoom, sideRoom, bottomMargin),
             destinations: widget.destinations,
             selectedIndex: widget.selectedIndex,
             onDestinationSelected: _handleDestinationSelected,

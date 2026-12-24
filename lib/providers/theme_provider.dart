@@ -10,6 +10,7 @@ import '../core/layout/ui_density.dart';
 import '../core/services/custom_font_loader.dart';
 import '../core/theme/app_theme.dart';
 import '../coui/coui_player_glow.dart';
+import '../coui/coui_surface_glow.dart';
 import '../core/services/windows_default_font.dart';
 import '../data/repositories/settings_repository.dart';
 
@@ -24,6 +25,8 @@ class ThemeProvider extends ChangeNotifier {
   static const String _couiStyleKey = 'use_coui_style';
   // COUI 播放页精细化档位（0 低 / 1 中 / 2 高 / 3 极致）
   static const String _couiPlayerGlowKey = 'coui_player_glow_level';
+  // COUI 凝光材质档位（底栏 / 胶囊投影与光晕：0 低 / 1 中 / 2 高 / 3 极致）
+  static const String _couiSurfaceGlowKey = 'coui_surface_glow_level';
   static const String _manualSeedKey = 'manual_seed_color';
   static const String _oledBlackKey = 'use_oled_black';
   // 「显示大小」档位（安卓系统同名设置的语义，见 core/layout/ui_density.dart）
@@ -95,6 +98,7 @@ class ThemeProvider extends ChangeNotifier {
   // COUI 凝光外观：本 fork 默认开启，与 Apple Music 播放页风格互斥。
   bool _useCouiStyle = true;
   int _couiPlayerGlowIndex = CouiPlayerGlowLevel.high.index;
+  int _couiSurfaceGlowIndex = CouiSurfaceGlowLevel.medium.index;
   late final Future<void> amStylePlayerReady;
   late final Future<void> windowsSettingsReady;
   late final Future<void> backgroundSettingsReady;
@@ -149,6 +153,9 @@ class ThemeProvider extends ChangeNotifier {
   int get couiPlayerGlowIndex => _couiPlayerGlowIndex;
   CouiPlayerGlowLevel get couiPlayerGlowLevel =>
       couiGlowFromIndex(_couiPlayerGlowIndex);
+  int get couiSurfaceGlowIndex => _couiSurfaceGlowIndex;
+  CouiSurfaceGlowLevel get couiSurfaceGlowLevel =>
+      couiSurfaceGlowFromIndex(_couiSurfaceGlowIndex);
   Color? get manualSeedColor => _manualSeedColor;
   bool get useOledBlack => _useOledBlack;
   double get displayScale => _displayScale;
@@ -485,9 +492,27 @@ class ThemeProvider extends ChangeNotifier {
             CouiPlayerGlowLevel.high.index)
         .clamp(0, CouiPlayerGlowLevel.values.length - 1)
         .toInt();
+    _couiSurfaceGlowIndex = (prefs.getInt(_couiSurfaceGlowKey) ??
+            CouiSurfaceGlowLevel.medium.index)
+        .clamp(0, CouiSurfaceGlowLevel.values.length - 1)
+        .toInt();
     kCouiStyleOn.value = _useCouiStyle;
     kCouiPlayerGlow.value = couiGlowFromIndex(_couiPlayerGlowIndex);
+    kCouiSurfaceGlow.value = couiSurfaceGlowFromIndex(_couiSurfaceGlowIndex);
     notifyListeners();
+  }
+
+  /// 切换底栏 / 胶囊的「凝光材质档位」（低 / 中 / 高 / 极致），立即生效并持久化。
+  Future<void> setCouiSurfaceGlowIndex(int index) async {
+    final clamped = index
+        .clamp(0, CouiSurfaceGlowLevel.values.length - 1)
+        .toInt();
+    if (_couiSurfaceGlowIndex == clamped) return;
+    _couiSurfaceGlowIndex = clamped;
+    kCouiSurfaceGlow.value = couiSurfaceGlowFromIndex(clamped);
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_couiSurfaceGlowKey, clamped);
   }
 
   /// 切换播放页凝光档位（低 / 中 / 高 / 极致），立即生效并持久化。

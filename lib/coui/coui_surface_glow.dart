@@ -1,0 +1,168 @@
+import 'dart:ui' show Offset;
+
+import 'package:flutter/foundation.dart';
+
+/// COUI 凝光「材质档位」：控制底栏胶囊 / 悬浮播放器胶囊（以及其它
+/// `CouiGlassContainer(elevated: true)` 凝光玻璃）的**投影深度与轮廓光晕**。
+///
+/// 为什么单独做成档位：底栏与迷你播放器的投影画在**半透明玻璃体外侧**，
+/// 投得深一点是立体感、多一点就变成两团发灰的脏影。不同用户/不同壁纸下
+/// 合适的量差别很大，因此和「播放页凝光档位」一样给四档，默认 [medium]
+/// （轻投影 + 淡光晕），旧版的「三层深投影」保留在 [ultra]。
+enum CouiSurfaceGlowLevel { low, medium, high, ultra }
+
+/// 档位中文名（设置页文案用）。
+const List<String> kCouiSurfaceGlowNames = ['低', '中', '高', '极致'];
+
+/// 档位一句话说明。
+const List<String> kCouiSurfaceGlowHints = [
+  '轻盈：几乎无投影，只留一圈轮廓光',
+  '柔和：一层浅投影 + 淡光晕（默认）',
+  '立体：两层投影 + 明显光晕',
+  '厚重：三层深投影 + 强光晕（旧版观感）',
+];
+
+/// 当前底栏 / 胶囊材质档位（由 ThemeProvider 写入并持久化）。
+final ValueNotifier<CouiSurfaceGlowLevel> kCouiSurfaceGlow =
+    ValueNotifier<CouiSurfaceGlowLevel>(CouiSurfaceGlowLevel.medium);
+
+/// 下标 → 档位（越界回落默认 [CouiSurfaceGlowLevel.medium]）。
+CouiSurfaceGlowLevel couiSurfaceGlowFromIndex(int i) =>
+    (i >= 0 && i < CouiSurfaceGlowLevel.values.length)
+        ? CouiSurfaceGlowLevel.values[i]
+        : CouiSurfaceGlowLevel.medium;
+
+/// 投影的一层：向下偏移 [offset]、标准差 [blur] 的黑色柔影；
+/// 浅色主题用 [lightAlpha]、深色主题用 [darkAlpha]。
+class CouiShadowLayer {
+  const CouiShadowLayer({
+    required this.offset,
+    required this.lightAlpha,
+    required this.darkAlpha,
+    required this.blur,
+  });
+
+  final Offset offset;
+  final double lightAlpha;
+  final double darkAlpha;
+  final double blur;
+}
+
+/// 一档材质对应的完整投影 / 光晕参数。
+class CouiElevationSpec {
+  const CouiElevationSpec({
+    required this.shadows,
+    required this.causticLightAlpha,
+    required this.causticDarkAlpha,
+    required this.causticBlur,
+    required this.causticStroke,
+  });
+
+  final List<CouiShadowLayer> shadows;
+
+  /// 边缘外溢的主题色光晕（caustic）在浅 / 深色主题下的透明度。
+  final double causticLightAlpha;
+  final double causticDarkAlpha;
+
+  /// 光晕模糊与描边宽度（dp）。
+  final double causticBlur;
+  final double causticStroke;
+
+  static const CouiElevationSpec _low = CouiElevationSpec(
+    shadows: [
+      CouiShadowLayer(
+        offset: Offset(0, 1),
+        lightAlpha: 0.03,
+        darkAlpha: 0.08,
+        blur: 2.5,
+      ),
+    ],
+    causticLightAlpha: 0.04,
+    causticDarkAlpha: 0.07,
+    causticBlur: 2.0,
+    causticStroke: 1.2,
+  );
+
+  static const CouiElevationSpec _medium = CouiElevationSpec(
+    shadows: [
+      CouiShadowLayer(
+        offset: Offset(0, 3),
+        lightAlpha: 0.06,
+        darkAlpha: 0.14,
+        blur: 5.0,
+      ),
+      CouiShadowLayer(
+        offset: Offset(0, 1),
+        lightAlpha: 0.03,
+        darkAlpha: 0.07,
+        blur: 1.5,
+      ),
+    ],
+    causticLightAlpha: 0.07,
+    causticDarkAlpha: 0.10,
+    causticBlur: 3.0,
+    causticStroke: 1.8,
+  );
+
+  static const CouiElevationSpec _high = CouiElevationSpec(
+    shadows: [
+      CouiShadowLayer(
+        offset: Offset(0, 5),
+        lightAlpha: 0.10,
+        darkAlpha: 0.22,
+        blur: 10.0,
+      ),
+      CouiShadowLayer(
+        offset: Offset(0, 2),
+        lightAlpha: 0.06,
+        darkAlpha: 0.12,
+        blur: 4.0,
+      ),
+      CouiShadowLayer(
+        offset: Offset(0, 0.5),
+        lightAlpha: 0.03,
+        darkAlpha: 0.07,
+        blur: 1.2,
+      ),
+    ],
+    causticLightAlpha: 0.11,
+    causticDarkAlpha: 0.15,
+    causticBlur: 4.5,
+    causticStroke: 2.4,
+  );
+
+  /// v6.6.4 之前的旧参数（三层深影 + 强光晕）。
+  static const CouiElevationSpec _ultra = CouiElevationSpec(
+    shadows: [
+      CouiShadowLayer(
+        offset: Offset(0, 8),
+        lightAlpha: 0.16,
+        darkAlpha: 0.36,
+        blur: 18.0,
+      ),
+      CouiShadowLayer(
+        offset: Offset(0, 3),
+        lightAlpha: 0.10,
+        darkAlpha: 0.24,
+        blur: 7.0,
+      ),
+      CouiShadowLayer(
+        offset: Offset(0, 1),
+        lightAlpha: 0.06,
+        darkAlpha: 0.16,
+        blur: 2.5,
+      ),
+    ],
+    causticLightAlpha: 0.16,
+    causticDarkAlpha: 0.22,
+    causticBlur: 6.0,
+    causticStroke: 3.2,
+  );
+
+  static CouiElevationSpec of(CouiSurfaceGlowLevel level) => switch (level) {
+    CouiSurfaceGlowLevel.low => _low,
+    CouiSurfaceGlowLevel.medium => _medium,
+    CouiSurfaceGlowLevel.high => _high,
+    CouiSurfaceGlowLevel.ultra => _ultra,
+  };
+}

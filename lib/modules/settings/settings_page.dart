@@ -133,6 +133,7 @@ import '../update/windows_update_service.dart';
 import '../../coui/account_backup_page.dart';
 import '../../coui/coui_components.dart';
 import '../../coui/coui_player_glow.dart';
+import '../../coui/coui_surface_glow.dart';
 import '../../coui/update_page.dart';
 
 /// CI compile-time version injection via --dart-define=APP_VERSION=X
@@ -267,6 +268,8 @@ class _SettingsPageState extends State<SettingsPage>
   bool _useCouiStyle = true;
   // COUI 播放页凝光档位（0 低 / 1 中 / 2 高 / 3 极致）
   int _couiPlayerGlowIndex = CouiPlayerGlowLevel.high.index;
+  // COUI 凝光材质档位（底栏 / 胶囊投影与光晕；0 低 / 1 中 / 2 高 / 3 极致）
+  int _couiSurfaceGlowIndex = CouiSurfaceGlowLevel.medium.index;
   bool _useGaussianBlur = true;
   bool _useArtistPhotoBackground = false;
   int _artistPhotoInterval = 15;
@@ -908,6 +911,48 @@ class _SettingsPageState extends State<SettingsPage>
     );
   }
 
+  /// 凝光材质档位选择：控制底栏 / 悬浮胶囊的投影与轮廓光晕深浅。
+  void _showCouiSurfaceGlowSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  '凝光材质档位',
+                  style: Theme.of(sheetContext).textTheme.titleMedium,
+                ),
+              ),
+            ),
+            for (int i = 0; i < CouiSurfaceGlowLevel.values.length; i++)
+              ListTile(
+                leading: Icon(
+                  i == _couiSurfaceGlowIndex
+                      ? Icons.radio_button_checked_rounded
+                      : Icons.radio_button_off_rounded,
+                ),
+                title: Text(kCouiSurfaceGlowNames[i]),
+                subtitle: Text(kCouiSurfaceGlowHints[i]),
+                selected: i == _couiSurfaceGlowIndex,
+                onTap: () {
+                  setState(() => _couiSurfaceGlowIndex = i);
+                  context.read<ThemeProvider>().setCouiSurfaceGlowIndex(i);
+                  Navigator.of(sheetContext).pop();
+                },
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
   // Windows 控件与实际渲染读取同一个 Provider，不能显示旧的异步快照。
   void _syncWindowsThemeSettings(ThemeProvider theme) {
     _useDynamicColor = theme.useDynamicColor;
@@ -915,6 +960,7 @@ class _SettingsPageState extends State<SettingsPage>
     _useAmStylePlayer = theme.useAmStylePlayer;
     _useCouiStyle = theme.useCouiStyle;
     _couiPlayerGlowIndex = theme.couiPlayerGlowIndex;
+    _couiSurfaceGlowIndex = theme.couiSurfaceGlowIndex;
     _lyricDoubleTapToJump = theme.lyricDoubleTapToJump;
     _useArtistPhotoBackground = theme.useArtistPhotoBackground;
     _artistPhotoInterval = theme.artistPhotoInterval;
@@ -1192,6 +1238,7 @@ class _SettingsPageState extends State<SettingsPage>
       _useAmStylePlayer = useAmStylePlayer;
       _useCouiStyle = context.read<ThemeProvider>().useCouiStyle;
       _couiPlayerGlowIndex = context.read<ThemeProvider>().couiPlayerGlowIndex;
+      _couiSurfaceGlowIndex = context.read<ThemeProvider>().couiSurfaceGlowIndex;
       _lyricDoubleTapToJump = lyricDoubleTapToJump;
       _useArtistPhotoBackground = useArtistPhotoBackground;
       _artistPhotoInterval = artistPhotoInterval;
@@ -4137,6 +4184,19 @@ class _SettingsPageState extends State<SettingsPage>
               ),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: _showCouiGlowSheet,
+            ),
+            // 凝光材质档位：底栏胶囊 / 迷你播放器胶囊的投影与光晕深浅（与播放页
+            // 凝光档位相互独立）。默认「中」= 浅投影 + 淡光晕。
+            // search: 凝光 材质 档位 阴影 投影 光晕 底栏 胶囊 迷你播放器
+            ListTile(
+              leading: const Icon(Icons.layers_rounded),
+              title: const Text('凝光材质档位'),
+              subtitle: Text(
+                '${kCouiSurfaceGlowNames[_couiSurfaceGlowIndex]}档 · '
+                '${kCouiSurfaceGlowHints[_couiSurfaceGlowIndex]}',
+              ),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: _showCouiSurfaceGlowSheet,
             ),
             // 注：壁纸取色不在此重复提供 —— 与上方「主题配色 → 使用系统主题色」
             // 是同一个开关（_useDynamicColor），两处同名不同文案只会让人困惑。

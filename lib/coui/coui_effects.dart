@@ -1,7 +1,9 @@
 import 'dart:ui' as ui;
+import 'dart:ui' show PathOperation;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'coui_surface_glow.dart';
 import 'coui_theme.dart';
 
 /// COUI 凝光 P0 效果层：均匀模糊 + 两层材质混色 + 白光轮廓 + 跟手光。
@@ -66,11 +68,17 @@ class CouiGlassContainer extends StatelessWidget {
     );
 
     if (elevated) {
-      content = CustomPaint(
-        painter: _CouiElevationPainter(
-          radius: r,
-          isDark: ext.isDark,
-          tint: scheme.primary,
+      // 投影 / 光晕强度跟随「凝光材质档位」实时变化（见 coui_surface_glow.dart）。
+      content = ValueListenableBuilder<CouiSurfaceGlowLevel>(
+        valueListenable: kCouiSurfaceGlow,
+        builder: (context, level, child) => CustomPaint(
+          painter: _CouiElevationPainter(
+            radius: r,
+            isDark: ext.isDark,
+            tint: scheme.primary,
+            level: level,
+          ),
+          child: child,
         ),
         child: content,
       );
@@ -409,51 +417,73 @@ class _CouiAmbientPainter extends CustomPainter {
       old.contourAlpha != contourAlpha;
 }
 
-/// P2 近似：Mesh 投影 + caustic 外光晕。
+/// P2 近似：Mesh 投影 + caustic 外光晕，按 [CouiSurfaceGlowLevel] 分档。
 ///
-/// - Mesh 投影：三层不同 blur 的柔和阴影叠出体积感（代替 COUI 原生多主体 mesh）；
-/// - caustic 外光晕：玻璃边缘外溢的一圈主题色微光，随壁纸/封面色变化。
+/// - Mesh 投影：按档位叠 1~3 层不同 blur 的柔和阴影（代替 COUI 原生多主体 mesh）；
+/// - caustic 外光晕：玻璃边缘外溢的一圈主题色微光，随壁纸/封面色变化；
+/// - **只画在胶囊外侧**：玻璃体是半透明的，投影若画在体下会整片透成发灰的
+///   脏影（旧版底栏 / 迷你播放器「阴影很重、整颗发灰」的根因）。这里用
+///   「外框 − 胶囊」的差集裁剪，阴影与光晕只在轮廓之外可见。
 class _CouiElevationPainter extends CustomPainter {
   const _CouiElevationPainter({
     required this.radius,
     required this.isDark,
     required this.tint,
+    required this.level,
   });
 
   final double radius;
   final bool isDark;
   final Color tint;
+  final CouiSurfaceGlowLevel level;
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
     final rect = Offset.zero & size;
-    final rr = RRect.fromRectAndRadius(rect, Radius.circular(radius));
+    final r = radius.clamp(0.0, size.shortestSide / 2);
+    final rr = RRect.fromRectAndRadius(rect, Radius.circular(r));
+    final pill = Path()..addRRect(rr);
+    // 投影最远也就溢出 ~70dp（极致档 blur 18 + 下移 8），外框取 72dp 足够。
+    final outer = Path()..addRect(rect.inflate(72));
+    final outside = Path.combine(PathOperation.difference, outer, pill);
+
+    final spec = CouiElevationSpec.of(level);
     const black = Color(0xFF000000);
-    final shadows = <(Offset, double, double)>[
-      (const Offset(0, 8), isDark ? 0.36 : 0.16, 18),
-      (const Offset(0, 3), isDark ? 0.24 : 0.10, 7),
-      (const Offset(0, 1), isDark ? 0.16 : 0.06, 2.5),
-    ];
-    for (final (offset, alpha, blur) in shadows) {
+
+    canvas.save();
+    canvas.clipPath(outside);
+    for (final CouiShadowLayer layer in spec.shadows) {
+      final double alpha = isDark ? layer.darkAlpha : layer.lightAlpha;
+      if (alpha <= 0) continue;
       canvas.drawRRect(
-        rr.shift(offset),
+        rr.shift(layer.offset),
         Paint()
           ..color = black.withValues(alpha: alpha)
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, blur),
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, layer.blur),
       );
     }
-    // caustic 外光晕：边缘外溢的一圈柔光
-    canvas.drawRRect(
-      rr.inflate(1.2),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3.2
-        ..color = tint.withValues(alpha: isDark ? 0.22 : 0.16)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
-    );
+    // caustic 外光晕：边缘外溢的一圈柔光（内半圈被外侧裁剪吃掉，只留光晕）。
+    final double caustic = isDark
+        ? spec.causticDarkAlpha
+        : spec.causticLightAlpha;
+    if (caustic > 0) {
+      canvas.drawRRect(
+        rr.inflate(spec.causticStroke * 0.38),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = spec.causticStroke
+          ..color = tint.withValues(alpha: caustic)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, spec.causticBlur),
+      );
+    }
+    canvas.restore();
   }
 
   @override
   bool shouldRepaint(covariant _CouiElevationPainter old) =>
-      old.radius != radius || old.isDark != isDark || old.tint != tint;
+      old.radius != radius ||
+      old.isDark != isDark ||
+      old.tint != tint ||
+      old.level != level;
 }

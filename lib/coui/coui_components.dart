@@ -23,6 +23,35 @@ import 'coui_theme.dart';
 /// （否则就是「底栏与播放条错位」）。宽屏下不再使用左侧 NavigationRail。
 const double kCouiWideBarMaxWidth = 480.0;
 
+/// 壳层对 COUI 底部胶囊**外边距**的临时接管（只给宽屏并排用）。
+///
+/// 竖屏叠放时 [CouiMiniPlayer] 自带 `16 / 0 / 16 / 8` 外边距（两侧留白 + 与
+/// 导航胶囊之间的呼吸位）；但平板横屏并排时，两侧留白与两枚胶囊之间的间距由
+/// 壳层统一按行几何给出，若胶囊再自带一份 16dp，就会出现「可见胶囊比槽位窄
+/// 一圈、中间缝变宽、视觉左右不齐」。壳层在并排槽位外裹一层本标记，
+/// [CouiMiniPlayer] 读到后改用标记里的外边距（`horizontal` / `bottom`）。
+class CouiBarInset extends InheritedWidget {
+  const CouiBarInset({
+    super.key,
+    required this.horizontal,
+    required this.bottom,
+    required super.child,
+  });
+
+  /// 左右外边距（dp）。
+  final double horizontal;
+
+  /// 底部外边距（dp）。
+  final double bottom;
+
+  static CouiBarInset? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<CouiBarInset>();
+
+  @override
+  bool updateShouldNotify(CouiBarInset oldWidget) =>
+      oldWidget.horizontal != horizontal || oldWidget.bottom != bottom;
+}
+
 /// 1. 顶栏：渐进模糊 + 凝光轮廓 + 超椭圆操作按钮
 class CouiTopBar extends StatelessWidget {
   const CouiTopBar({
@@ -573,9 +602,13 @@ class CouiMiniPlayer extends StatelessWidget {
       color: scheme.onSurfaceVariant,
     );
     final contour = (ext.contourAlpha + 0.08).clamp(0.0, 1.0).toDouble();
+    // 宽屏并排时壳层接管外边距（见 [CouiBarInset]）；竖屏叠放用自带值。
+    final CouiBarInset? inset = CouiBarInset.maybeOf(context);
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      padding: inset == null
+          ? const EdgeInsets.fromLTRB(16, 0, 16, 8)
+          : EdgeInsets.fromLTRB(inset.horizontal, 0, inset.horizontal, inset.bottom),
       // 宽屏限宽居中：与 CouiNavigationBar 共用 kCouiWideBarMaxWidth，平板上下
       // 叠放时两者等宽同中心，不会出现「底栏与播放条错位」。
       child: Center(
