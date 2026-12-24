@@ -8,6 +8,7 @@ import '../modules/player/full_player_route.dart';
 import '../providers/player_provider.dart';
 import '../widgets/smart_artwork_image.dart';
 import 'coui_effects.dart';
+import 'coui_surface_glow.dart';
 import 'coui_theme.dart';
 
 /// COUI 凝光 P1 核心组件（4 个）：顶栏、底栏、播放页控制条、分组卡片。
@@ -199,7 +200,22 @@ class _CouiNavigationBarState extends State<CouiNavigationBar> {
     final count = widget.destinations.length;
     if (count == 0) return const SizedBox.shrink();
 
-    return Padding(
+    // 底栏点缀色：开启「底栏随封面点缀」且有可用封面色时，外光晕 / 选中胶囊 /
+    // 选中图标随封面变色（玻璃本体不动）；否则回落主题色。颜色切换用 420ms
+    // 补间，切歌时不会「啪」地跳色。
+    return ValueListenableBuilder<Color?>(
+      valueListenable: kCouiCoverSeed,
+      builder: (context, coverSeed, _) {
+        final Color accentTarget =
+            couiCoverAccentFrom(coverSeed, isDark: ext.isDark) ??
+                scheme.primary;
+        return TweenAnimationBuilder<Color?>(
+          tween: ColorTween(end: accentTarget),
+          duration: const Duration(milliseconds: 420),
+          curve: Curves.easeOutCubic,
+          builder: (context, animated, _) {
+            final Color accent = animated ?? accentTarget;
+            return Padding(
       padding: widget.margin,
       // 宽屏限宽居中：平板上不拉成横跨整屏的一条；与 CouiMiniPlayer 共用
       // kCouiWideBarMaxWidth，上下排列时左右边缘严格对齐。
@@ -212,6 +228,7 @@ class _CouiNavigationBarState extends State<CouiNavigationBar> {
           child: CouiGlassContainer(
             radius: 30,
             elevated: true,
+            glowTint: accent,
             padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 6),
             child: LayoutBuilder(
               builder: (context, constraints) {
@@ -251,8 +268,8 @@ class _CouiNavigationBarState extends State<CouiNavigationBar> {
                                 shape: BoxShape.circle,
                                 gradient: RadialGradient(
                                   colors: [
-                                    scheme.primary.withValues(alpha: 0.34),
-                                    scheme.primary.withValues(alpha: 0.0),
+                                    accent.withValues(alpha: 0.34),
+                                    accent.withValues(alpha: 0.0),
                                   ],
                                 ),
                               ),
@@ -269,7 +286,7 @@ class _CouiNavigationBarState extends State<CouiNavigationBar> {
                           child: Container(
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(24),
-                              color: scheme.primary.withValues(alpha: 0.20),
+                              color: accent.withValues(alpha: 0.20),
                               border: Border.all(
                                 color: Colors.white.withValues(
                                   alpha: ext.contourAlpha,
@@ -285,6 +302,7 @@ class _CouiNavigationBarState extends State<CouiNavigationBar> {
                               Expanded(
                                 child: _CouiNavItem(
                                   destination: widget.destinations[i],
+                                  accent: accent,
                                   selected: i == active,
                                   onTap: () =>
                                       widget.onDestinationSelected(i),
@@ -302,6 +320,10 @@ class _CouiNavigationBarState extends State<CouiNavigationBar> {
         ),
       ),
     );
+          },
+        );
+      },
+    );
   }
 }
 
@@ -310,11 +332,15 @@ class _CouiNavItem extends StatefulWidget {
     required this.destination,
     required this.selected,
     required this.onTap,
+    required this.accent,
   });
 
   final NavigationDestination destination;
   final bool selected;
   final VoidCallback onTap;
+
+  /// 选中态强调色（封面点缀开启时为封面净化色，否则为主题色）。
+  final Color accent;
 
   @override
   State<_CouiNavItem> createState() => _CouiNavItemState();
@@ -326,7 +352,7 @@ class _CouiNavItemState extends State<_CouiNavItem> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final color = widget.selected ? scheme.primary : scheme.onSurfaceVariant;
+    final color = widget.selected ? widget.accent : scheme.onSurfaceVariant;
     return CouiSpotlight(
       radius: 24,
       enabled: true,
@@ -605,7 +631,21 @@ class CouiMiniPlayer extends StatelessWidget {
     // 宽屏并排时壳层接管外边距（见 [CouiBarInset]）；竖屏叠放用自带值。
     final CouiBarInset? inset = CouiBarInset.maybeOf(context);
 
-    return Padding(
+    // 迷你播放器的封面点缀色（见 CouiNavigationBar 同名逻辑）：只染外光晕 +
+    // 底部进度线，玻璃体、文字、封面保持原样。
+    return ValueListenableBuilder<Color?>(
+      valueListenable: kCouiCoverSeed,
+      builder: (context, coverSeed, _) {
+        final Color accentTarget =
+            couiCoverAccentFrom(coverSeed, isDark: ext.isDark) ??
+                scheme.primary;
+        return TweenAnimationBuilder<Color?>(
+          tween: ColorTween(end: accentTarget),
+          duration: const Duration(milliseconds: 420),
+          curve: Curves.easeOutCubic,
+          builder: (context, animated, _) {
+            final Color accent = animated ?? accentTarget;
+            return Padding(
       padding: inset == null
           ? const EdgeInsets.fromLTRB(16, 0, 16, 8)
           : EdgeInsets.fromLTRB(inset.horizontal, 0, inset.horizontal, inset.bottom),
@@ -618,6 +658,7 @@ class CouiMiniPlayer extends StatelessWidget {
           child: CouiGlassContainer(
             radius: 32,
         elevated: true,
+        glowTint: accent,
         blurSigma: ext.blurSigma + 6,
         contourAlpha: contour,
         padding: EdgeInsets.zero,
@@ -716,7 +757,7 @@ class CouiMiniPlayer extends StatelessWidget {
                                 ),
                                 Container(
                                   width: constraints.maxWidth * progress,
-                                  color: scheme.primary,
+                                  color: accent,
                                 ),
                               ],
                             ),
@@ -733,6 +774,10 @@ class CouiMiniPlayer extends StatelessWidget {
       ),
         ),
       ),
+    );
+          },
+        );
+      },
     );
   }
 }

@@ -270,6 +270,8 @@ class _SettingsPageState extends State<SettingsPage>
   int _couiPlayerGlowIndex = CouiPlayerGlowLevel.high.index;
   // COUI 凝光材质档位（底栏 / 胶囊投影与光晕；0 低 / 1 中 / 2 高 / 3 极致）
   int _couiSurfaceGlowIndex = CouiSurfaceGlowLevel.medium.index;
+  // COUI「底栏随封面点缀（实验）」：外光晕 / 选中胶囊 / 进度条跟随封面主色
+  bool _useCouiCoverTint = true;
   bool _useGaussianBlur = true;
   bool _useArtistPhotoBackground = false;
   int _artistPhotoInterval = 15;
@@ -961,6 +963,7 @@ class _SettingsPageState extends State<SettingsPage>
     _useCouiStyle = theme.useCouiStyle;
     _couiPlayerGlowIndex = theme.couiPlayerGlowIndex;
     _couiSurfaceGlowIndex = theme.couiSurfaceGlowIndex;
+    _useCouiCoverTint = theme.useCouiCoverTint;
     _lyricDoubleTapToJump = theme.lyricDoubleTapToJump;
     _useArtistPhotoBackground = theme.useArtistPhotoBackground;
     _artistPhotoInterval = theme.artistPhotoInterval;
@@ -1239,6 +1242,7 @@ class _SettingsPageState extends State<SettingsPage>
       _useCouiStyle = context.read<ThemeProvider>().useCouiStyle;
       _couiPlayerGlowIndex = context.read<ThemeProvider>().couiPlayerGlowIndex;
       _couiSurfaceGlowIndex = context.read<ThemeProvider>().couiSurfaceGlowIndex;
+      _useCouiCoverTint = context.read<ThemeProvider>().useCouiCoverTint;
       _lyricDoubleTapToJump = lyricDoubleTapToJump;
       _useArtistPhotoBackground = useArtistPhotoBackground;
       _artistPhotoInterval = artistPhotoInterval;
@@ -4197,6 +4201,20 @@ class _SettingsPageState extends State<SettingsPage>
               ),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: _showCouiSurfaceGlowSheet,
+            ),
+            // 底栏随封面点缀（实验，预览版默认开启）：只把外光晕 / 选中胶囊 /
+            // 进度条随当前歌曲封面主色染色，玻璃本体仍跟主题色。
+            // search: 封面 取色 底栏 迷你播放器 光晕 点缀 动态 实验
+            AppSwitchTile(
+              title: const Text('底栏随封面点缀（实验）'),
+              subtitle: const Text(
+                '外光晕、选中胶囊、进度条随当前封面主色微染色；玻璃本体仍用主题色',
+              ),
+              value: _useCouiCoverTint,
+              onChanged: (v) {
+                setState(() => _useCouiCoverTint = v);
+                context.read<ThemeProvider>().setUseCouiCoverTint(v);
+              },
             ),
             // 注：壁纸取色不在此重复提供 —— 与上方「主题配色 → 使用系统主题色」
             // 是同一个开关（_useDynamicColor），两处同名不同文案只会让人困惑。

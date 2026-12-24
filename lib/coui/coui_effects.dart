@@ -24,6 +24,7 @@ class CouiGlassContainer extends StatelessWidget {
     this.margin,
     this.onTap,
     this.elevated = false,
+    this.glowTint,
   });
 
   final Widget child;
@@ -39,6 +40,10 @@ class CouiGlassContainer extends StatelessWidget {
 
   /// P2：Mesh 投影（三层柔和阴影）+ caustic 外光晕（玻璃边缘外溢的微光）。
   final bool elevated;
+
+  /// 外光晕（caustic）的着色；缺省用 `scheme.primary`。底栏 / 迷你播放器在
+  /// 「底栏随封面点缀」开启时传封面净化色 —— **只染外光晕，不动玻璃体**。
+  final Color? glowTint;
 
   @override
   Widget build(BuildContext context) {
@@ -75,7 +80,7 @@ class CouiGlassContainer extends StatelessWidget {
           painter: _CouiElevationPainter(
             radius: r,
             isDark: ext.isDark,
-            tint: scheme.primary,
+            tint: glowTint ?? scheme.primary,
             level: level,
           ),
           child: child,

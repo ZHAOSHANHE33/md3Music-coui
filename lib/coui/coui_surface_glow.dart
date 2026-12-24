@@ -1,6 +1,7 @@
-import 'dart:ui' show Offset;
+import 'dart:ui' show Color, Offset;
 
 import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart' show HSLColor;
 
 /// COUI 凝光「材质档位」：控制底栏胶囊 / 悬浮播放器胶囊（以及其它
 /// `CouiGlassContainer(elevated: true)` 凝光玻璃）的**投影深度与轮廓光晕**。
@@ -25,6 +26,30 @@ const List<String> kCouiSurfaceGlowHints = [
 /// 当前底栏 / 胶囊材质档位（由 ThemeProvider 写入并持久化）。
 final ValueNotifier<CouiSurfaceGlowLevel> kCouiSurfaceGlow =
     ValueNotifier<CouiSurfaceGlowLevel>(CouiSurfaceGlowLevel.medium);
+
+/// 当前用于 COUI 底栏 / 迷你播放器**点缀**的封面主色（null = 跟随主题色）。
+///
+/// 仅在「底栏随封面点缀（实验）」开启时由 ThemeProvider 写入当前歌曲封面
+/// 主色；玻璃本体始终用主题色渲染，只有外光晕 / 选中胶囊 / 进度条读它。
+final ValueNotifier<Color?> kCouiCoverSeed = ValueNotifier<Color?>(null);
+
+/// 把封面主色「净化」成只做点缀的强调色；不可用时返回 null（回落主题色）。
+///
+/// - **保留色相**，饱和度钳到 `0.34~0.68`：白/灰封面也能有一点气色，但不会
+///   出现荧光色；灰到几乎无彩度的封面（saturation < 0.12，色相无意义，容易
+///   变成莫名其妙的红/绿）直接丢弃，回落主题色；
+/// - **亮度按主题钳制**：浅色主题 `0.38~0.50`（选中态图标/进度条落在浅玻璃
+///   上仍可读、不刺眼），深色主题 `0.60~0.76`（够亮但不荧光）。
+Color? couiCoverAccentFrom(Color? seed, {required bool isDark}) {
+  if (seed == null) return null;
+  final hsl = HSLColor.fromColor(seed);
+  if (hsl.saturation < 0.12) return null;
+  final s = hsl.saturation.clamp(0.34, 0.68).toDouble();
+  final l = isDark
+      ? hsl.lightness.clamp(0.60, 0.76).toDouble()
+      : hsl.lightness.clamp(0.38, 0.50).toDouble();
+  return hsl.withSaturation(s).withLightness(l).toColor();
+}
 
 /// 下标 → 档位（越界回落默认 [CouiSurfaceGlowLevel.medium]）。
 CouiSurfaceGlowLevel couiSurfaceGlowFromIndex(int i) =>

@@ -27,6 +27,9 @@ class ThemeProvider extends ChangeNotifier {
   static const String _couiPlayerGlowKey = 'coui_player_glow_level';
   // COUI 凝光材质档位（底栏 / 胶囊投影与光晕：0 低 / 1 中 / 2 高 / 3 极致）
   static const String _couiSurfaceGlowKey = 'coui_surface_glow_level';
+  // COUI「底栏随封面点缀（实验）」开关：底栏 / 迷你播放器的外光晕、选中胶囊、
+  // 进度条是否跟随当前歌曲封面主色（玻璃本体仍跟主题色）。默认开启（预览版）。
+  static const String _couiCoverTintKey = 'coui_surface_cover_tint';
   static const String _manualSeedKey = 'manual_seed_color';
   static const String _oledBlackKey = 'use_oled_black';
   // 「显示大小」档位（安卓系统同名设置的语义，见 core/layout/ui_density.dart）
@@ -99,6 +102,7 @@ class ThemeProvider extends ChangeNotifier {
   bool _useCouiStyle = true;
   int _couiPlayerGlowIndex = CouiPlayerGlowLevel.high.index;
   int _couiSurfaceGlowIndex = CouiSurfaceGlowLevel.medium.index;
+  bool _useCouiCoverTint = true;
   late final Future<void> amStylePlayerReady;
   late final Future<void> windowsSettingsReady;
   late final Future<void> backgroundSettingsReady;
@@ -156,6 +160,7 @@ class ThemeProvider extends ChangeNotifier {
   int get couiSurfaceGlowIndex => _couiSurfaceGlowIndex;
   CouiSurfaceGlowLevel get couiSurfaceGlowLevel =>
       couiSurfaceGlowFromIndex(_couiSurfaceGlowIndex);
+  bool get useCouiCoverTint => _useCouiCoverTint;
   Color? get manualSeedColor => _manualSeedColor;
   bool get useOledBlack => _useOledBlack;
   double get displayScale => _displayScale;
@@ -461,6 +466,8 @@ class ThemeProvider extends ChangeNotifier {
   void setCoverSeedColor(Color? color) {
     if (_coverSeedColor == color) return;
     _coverSeedColor = color;
+    // 底栏/迷你播放器点缀色只在开关开启时跟随封面；关闭时回落主题色。
+    kCouiCoverSeed.value = _useCouiCoverTint ? color : null;
     notifyListeners();
   }
 
@@ -496,6 +503,8 @@ class ThemeProvider extends ChangeNotifier {
             CouiSurfaceGlowLevel.medium.index)
         .clamp(0, CouiSurfaceGlowLevel.values.length - 1)
         .toInt();
+    _useCouiCoverTint = prefs.getBool(_couiCoverTintKey) ?? true;
+    kCouiCoverSeed.value = _useCouiCoverTint ? _coverSeedColor : null;
     kCouiStyleOn.value = _useCouiStyle;
     kCouiPlayerGlow.value = couiGlowFromIndex(_couiPlayerGlowIndex);
     kCouiSurfaceGlow.value = couiSurfaceGlowFromIndex(_couiSurfaceGlowIndex);
@@ -513,6 +522,17 @@ class ThemeProvider extends ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_couiSurfaceGlowKey, clamped);
+  }
+
+  /// 切换「底栏随封面点缀（实验）」：底栏 / 迷你播放器的外光晕、选中胶囊、
+  /// 进度条是否跟随当前歌曲封面主色（玻璃本体仍用主题色），立即生效并持久化。
+  Future<void> setUseCouiCoverTint(bool enabled) async {
+    if (_useCouiCoverTint == enabled) return;
+    _useCouiCoverTint = enabled;
+    kCouiCoverSeed.value = enabled ? _coverSeedColor : null;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_couiCoverTintKey, enabled);
   }
 
   /// 切换播放页凝光档位（低 / 中 / 高 / 极致），立即生效并持久化。
