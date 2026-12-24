@@ -14,7 +14,8 @@ import androidx.annotation.DrawableRes
  * 让媒体通知 / 普通通知在构建时按当前模式取剪影，并在切换瞬间广播通知媒体会话重建通知。
  *
  * 彩色图标位（ColorOS 下拉通知栏 / 锁屏播放卡片）写死读取 `<application android:icon>`，
- * v6.6.1 起已直接设为鲸鱼娘（A 纯白底），不再用反射改写 Notification.largeIcon。
+ * v6.6.1 起已直接设为鲸鱼娘；v6.6.3 起为「白底淡蓝圈」版，不再用反射改写
+ * Notification.largeIcon。
  *
  * 新增图标时同步在 [smallIconRes] 里补一条映射，key 与
  * `MainActivity.ICON_ALIASES` / `AppIconService.variants` 保持一致。

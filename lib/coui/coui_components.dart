@@ -15,6 +15,14 @@ import 'coui_theme.dart';
 /// 与上游组件解耦：全部为独立可替换组件，开启 COUI 风格时才使用；
 /// 未接入的页面仍走上游默认样式，不影响功能与覆盖升级。
 
+/// COUI 底部悬浮胶囊（导航栏 / 常驻迷你播放器）在宽屏下的可见最大宽度。
+///
+/// 手机竖屏可用宽（< 600dp）扣掉左右各 16dp 后本就小于该值，走原全宽不受影响；
+/// 平板竖屏 / 横屏（宽 ≥ 600dp）时长胶囊会横跨整屏显得很怪，故两个胶囊统一
+/// 限宽并居中。**两者必须共用这一个常量**，上下叠放时左右边缘才会严格对齐
+/// （否则就是「底栏与播放条错位」）。宽屏下不再使用左侧 NavigationRail。
+const double kCouiWideBarMaxWidth = 480.0;
+
 /// 1. 顶栏：渐进模糊 + 凝光轮廓 + 超椭圆操作按钮
 class CouiTopBar extends StatelessWidget {
   const CouiTopBar({
@@ -128,6 +136,9 @@ class CouiNavigationBar extends StatefulWidget {
 }
 
 class _CouiNavigationBarState extends State<CouiNavigationBar> {
+  /// 胶囊本体（限宽后的内部 SizedBox）：拖拽定位必须相对它量，不能相对
+  /// 外层全宽 / 居中留白后的框，否则宽屏限宽后 itemWidth 与 x 的基准不同。
+  final GlobalKey _barKey = GlobalKey();
   int? _dragPreview;
 
   int get _activeIndex => _dragPreview ?? widget.selectedIndex;
@@ -135,7 +146,7 @@ class _CouiNavigationBarState extends State<CouiNavigationBar> {
   void _onDragAt(Offset globalPosition, double itemWidth) {
     if (itemWidth <= 0 || widget.destinations.isEmpty) return;
     // 以胶囊左缘为基准推算手指所在标签
-    final box = context.findRenderObject() as RenderBox?;
+    final box = _barKey.currentContext?.findRenderObject() as RenderBox?;
     if (box == null) return;
     final x = box.globalToLocal(globalPosition).dx;
     final idx = (x / itemWidth).floor().clamp(0, widget.destinations.length - 1);
@@ -161,87 +172,104 @@ class _CouiNavigationBarState extends State<CouiNavigationBar> {
 
     return Padding(
       padding: widget.margin,
-      child: CouiGlassContainer(
-        radius: 30,
-        elevated: true,
-        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 6),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final itemWidth = constraints.maxWidth / count;
-            final active = _activeIndex.clamp(0, count - 1);
-            return GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onHorizontalDragStart: (d) => _onDragAt(d.globalPosition, itemWidth),
-              onHorizontalDragUpdate: (d) => _onDragAt(d.globalPosition, itemWidth),
-              onHorizontalDragEnd: (_) {
-                final idx = _dragPreview;
-                setState(() => _dragPreview = null);
-                if (idx != null && idx != widget.selectedIndex) {
-                  widget.onDestinationSelected(idx);
-                }
-              },
-              onHorizontalDragCancel: () => setState(() => _dragPreview = null),
-              child: SizedBox(
-                height: 60,
-                child: Stack(
-                  children: [
-                    // P2 近似融球：选中胶囊身后跟一颗柔光滴，随选中项滑动
-                    AnimatedPositioned(
-                      duration: const Duration(milliseconds: 300),
-                      curve: Curves.easeOutBack,
-                      left: active * itemWidth + itemWidth / 2 - 28,
-                      top: 4,
-                      width: 56,
-                      height: 44,
-                      child: IgnorePointer(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: RadialGradient(
-                              colors: [
-                                scheme.primary.withValues(alpha: 0.34),
-                                scheme.primary.withValues(alpha: 0.0),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    AnimatedPositioned(
-                      duration: const Duration(milliseconds: 320),
-                      curve: Curves.easeOutBack,
-                      left: active * itemWidth + 3,
-                      top: 6,
-                      width: itemWidth - 6,
-                      height: 48,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(24),
-                          color: scheme.primary.withValues(alpha: 0.20),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: ext.contourAlpha),
-                            width: 1.2,
-                          ),
-                        ),
-                      ),
-                    ),
-                    Row(
+      // 宽屏限宽居中：平板上不拉成横跨整屏的一条；与 CouiMiniPlayer 共用
+      // kCouiWideBarMaxWidth，上下排列时左右边缘严格对齐。
+      // heightFactor: 1.0 —— Center 在有限高度约束（Scaffold 底栏槽位）下否则
+      // 会撑满可用高度，把底栏槽位变成整屏高；这里只横向居中、高度贴内容。
+      child: Center(
+        heightFactor: 1.0,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: kCouiWideBarMaxWidth),
+          child: CouiGlassContainer(
+            radius: 30,
+            elevated: true,
+            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 6),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final itemWidth = constraints.maxWidth / count;
+                final active = _activeIndex.clamp(0, count - 1);
+                return GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onHorizontalDragStart: (d) =>
+                      _onDragAt(d.globalPosition, itemWidth),
+                  onHorizontalDragUpdate: (d) =>
+                      _onDragAt(d.globalPosition, itemWidth),
+                  onHorizontalDragEnd: (_) {
+                    final idx = _dragPreview;
+                    setState(() => _dragPreview = null);
+                    if (idx != null && idx != widget.selectedIndex) {
+                      widget.onDestinationSelected(idx);
+                    }
+                  },
+                  onHorizontalDragCancel: () =>
+                      setState(() => _dragPreview = null),
+                  child: SizedBox(
+                    key: _barKey,
+                    height: 60,
+                    child: Stack(
                       children: [
-                        for (var i = 0; i < count; i++)
-                          Expanded(
-                            child: _CouiNavItem(
-                              destination: widget.destinations[i],
-                              selected: i == active,
-                              onTap: () => widget.onDestinationSelected(i),
+                        // P2 近似融球：选中胶囊身后跟一颗柔光滴，随选中项滑动
+                        AnimatedPositioned(
+                          duration: const Duration(milliseconds: 300),
+                          curve: Curves.easeOutBack,
+                          left: active * itemWidth + itemWidth / 2 - 28,
+                          top: 4,
+                          width: 56,
+                          height: 44,
+                          child: IgnorePointer(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                gradient: RadialGradient(
+                                  colors: [
+                                    scheme.primary.withValues(alpha: 0.34),
+                                    scheme.primary.withValues(alpha: 0.0),
+                                  ],
+                                ),
+                              ),
                             ),
                           ),
+                        ),
+                        AnimatedPositioned(
+                          duration: const Duration(milliseconds: 320),
+                          curve: Curves.easeOutBack,
+                          left: active * itemWidth + 3,
+                          top: 6,
+                          width: itemWidth - 6,
+                          height: 48,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(24),
+                              color: scheme.primary.withValues(alpha: 0.20),
+                              border: Border.all(
+                                color: Colors.white.withValues(
+                                  alpha: ext.contourAlpha,
+                                ),
+                                width: 1.2,
+                              ),
+                            ),
+                          ),
+                        ),
+                        Row(
+                          children: [
+                            for (var i = 0; i < count; i++)
+                              Expanded(
+                                child: _CouiNavItem(
+                                  destination: widget.destinations[i],
+                                  selected: i == active,
+                                  onTap: () =>
+                                      widget.onDestinationSelected(i),
+                                ),
+                              ),
+                          ],
+                        ),
                       ],
                     ),
-                  ],
-                ),
-              ),
-            );
-          },
+                  ),
+                );
+              },
+            ),
+          ),
         ),
       ),
     );
@@ -548,8 +576,14 @@ class CouiMiniPlayer extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      child: CouiGlassContainer(
-        radius: 32,
+      // 宽屏限宽居中：与 CouiNavigationBar 共用 kCouiWideBarMaxWidth，平板上下
+      // 叠放时两者等宽同中心，不会出现「底栏与播放条错位」。
+      child: Center(
+        heightFactor: 1.0,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: kCouiWideBarMaxWidth),
+          child: CouiGlassContainer(
+            radius: 32,
         elevated: true,
         blurSigma: ext.blurSigma + 6,
         contourAlpha: contour,
@@ -662,6 +696,8 @@ class CouiMiniPlayer extends StatelessWidget {
               ),
             ),
           ),
+        ),
+      ),
         ),
       ),
     );

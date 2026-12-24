@@ -1213,6 +1213,11 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold>
       builder: (BuildContext context, Widget? _) {
         // 玻璃模式只用于底部悬浮底栏：开启时不切横屏 rail（Dock 是底部形态）。
         final bool glass = kLiquidGlassSupported && kLiquidGlassEnabled.value;
+        // COUI 凝光底栏是底部悬浮胶囊，与液态玻璃同属「底部 Dock」形态：
+        // 开启时平板 / 宽屏也走底部胶囊，不再切左侧 NavigationRail（rail 分支
+        // 用的是 Material 原生侧栏，既不是 COUI 样式，用户也明确要求平板与
+        // 手机一致）。
+        final bool coui = context.watch<ThemeProvider>().useCouiStyle;
         final double collapse = _collapse.value;
         return LayoutBuilder(
           builder: (BuildContext context, BoxConstraints constraints) {
@@ -1222,7 +1227,8 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold>
                 widget.useFullWidthForBreakpoint
                     ? MediaQuery.sizeOf(context).width
                     : constraints.maxWidth;
-            final bool rail = !glass && usesNavigationRail(breakpointWidth);
+            final bool rail =
+                !glass && !coui && usesNavigationRail(breakpointWidth);
             // 先建布局（Dock 分支会回填 [glassDockSlotHeight]），再算圆钮几何。
             final Widget layout = rail
                 ? _buildRailLayout(getScreenType(breakpointWidth))
@@ -1541,20 +1547,69 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold>
         ),
       ),
     );
-    final Widget positionedDock = row.active
-        ? Padding(
-            // 只给**右缘**一个紧约束：`dockBoxLeft` 可能因极窄屏略为负（留白已
-            // 被侧内缩兜住），用 clamp 防止负 padding 断言。
-            padding: EdgeInsets.only(
-              left: row.dockBoxLeft.clamp(0.0, mq.size.width),
-              right: (mq.size.width - row.dockBoxLeft - row.dockBoxWidth).clamp(
-                0.0,
-                mq.size.width,
-              ),
-            ),
-            child: dock,
-          )
-        : dock;
+    Widget positionedDock;
+    if (row.active) {
+      positionedDock = Padding(
+        // 只给**右缘**一个紧约束：`dockBoxLeft` 可能因极窄屏略为负（留白已
+        // 被侧内缩兜住），用 clamp 防止负 padding 断言。
+        padding: EdgeInsets.only(
+          left: row.dockBoxLeft.clamp(0.0, mq.size.width),
+          right: (mq.size.width - row.dockBoxLeft - row.dockBoxWidth).clamp(
+            0.0,
+            mq.size.width,
+          ),
+        ),
+        child: dock,
+      );
+    } else {
+      // Pad 竖屏（或宽窗竖屏）不走同排：悬浮胶囊按 `discTrackMaxWidth` 限宽
+      // 并跟随停靠位（Pad 默认 right），而 prism NavigationDock 药丸在全宽里
+      // 居中——上下两个胶囊一右一中、宽窄也不同，就是「底栏和播放条错位」。
+      // 这里让 Dock 药丸与胶囊同宽、同停靠位：宽度取同一个
+      // `glassRowCapsuleWidthLimit`，左缘取与 `resolveGlassCapsuleSlot`
+      // 堆叠端同一公式（`kGlassRowSideInset + slack * dockBase`）。
+      // 手机竖屏 limit = 0（胶囊本就近全宽）→ 保持原路径逐值不变。
+      final double padDockLimit = glassRowCapsuleWidthLimit(
+        padLayout: isPadLayout(context),
+      );
+      final double usable = mq.size.width - kGlassRowSideInset * 2;
+      if (padDockLimit > 0 && padDockLimit < usable) {
+        positionedDock = ValueListenableBuilder<SecondaryPlayerDockSide>(
+          valueListenable: kSecondaryPlayerDock,
+          builder: (
+            BuildContext context,
+            SecondaryPlayerDockSide side,
+            Widget? child,
+          ) {
+            final double base = switch (side) {
+              SecondaryPlayerDockSide.left => 0.0,
+              SecondaryPlayerDockSide.center => 0.5,
+              SecondaryPlayerDockSide.right => 1.0,
+            };
+            final double pillLeft =
+                kGlassRowSideInset + (usable - padDockLimit) * base;
+            // 药丸外有 prism 私有左右各 21dp 死白（`kDockEdgeMargin`）：
+            // 根盒左缘 = 药丸左缘 − 21；Padding 夹到 [0, 屏宽] 防负值断言，
+            // 极端停靠边只差 ≤5dp（与同排端 clamp 同一处理）。
+            final double left = (pillLeft - kDockEdgeMargin)
+                .clamp(0.0, mq.size.width);
+            final double right = (mq.size.width -
+                    pillLeft -
+                    padDockLimit -
+                    kDockEdgeMargin)
+                .clamp(0.0, mq.size.width);
+            return Padding(
+              padding: EdgeInsets.only(left: left, right: right),
+              child: child,
+            );
+          },
+          child: dock,
+        );
+      } else {
+        // 手机竖屏：Dock 药丸与胶囊本就同处全宽轨道，保持原路径逐值不变。
+        positionedDock = dock;
+      }
+    }
     return BottomChromeSlot(
       collapse: collapse,
       slotHeight: slotHeight,

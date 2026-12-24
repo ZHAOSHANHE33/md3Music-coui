@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- v6.6.1：沿用 minimal_green_note 槽位改作鲸鱼娘 B 方案（纯白底 + 淡蓝细圈），
-     mode 名保持不变以兼容存量用户已保存的图标选择。给 .LauncherMinimalGreenNoteIcon
-     alias 补 anydpi-v26 自适应层组合：
-     background 纯白满版 + 可见区内淡蓝细圈；foreground 鲸鱼娘角色（与 A 方案同图）；
+<!-- v6.6.3：minimal_green_note 槽位（mode 名保持不变以兼容存量用户已保存的
+     图标选择）现为鲸鱼娘「纯白底」版本（v6.6.3 与 whale_maid 槽位互换外观，
+     蓝框成为默认）。给 .LauncherMinimalGreenNoteIcon alias 补 anydpi-v26 自适应层组合：
+     background 纯白满版；foreground 鲸鱼娘角色（与蓝框版同图）；
      monochrome 纯黑剪影（foreground 与 monochrome 的 alpha 逐像素一致），
      供 Android 13+ 主题图标着色。
+     自适应层改引用 whale_maid 那组背景 / 前景 / 剪影（两套资源内容已互换）。
      API 24/25 回退仍走 drawable-nodpi 下的同名 webp（已烘焙圆角）。 -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@drawable/ic_launcher_minimal_green_note_background"/>
-    <foreground android:drawable="@drawable/ic_launcher_minimal_green_note_foreground"/>
-    <monochrome android:drawable="@drawable/ic_launcher_minimal_green_note_monochrome"/>
+    <background android:drawable="@drawable/ic_launcher_whale_maid_background"/>
+    <foreground android:drawable="@drawable/ic_launcher_whale_maid_foreground"/>
+    <monochrome android:drawable="@drawable/ic_launcher_whale_maid_monochrome"/>
 </adaptive-icon>

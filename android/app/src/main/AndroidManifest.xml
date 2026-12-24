@@ -39,8 +39,8 @@
     <!-- USB 独占输出：声明 USB Host 能力（非必需，无 USB 口的设备也可安装） -->
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
     <!-- COUI 凝光：ColorOS 通知栏 / 锁屏播放卡片写死读取 application icon，
-         不随 activity-alias 切换。把鲸鱼娘图标设为 application 级默认图标，
-         原默认猫娘图标保留在 @mipmap/ic_launcher 供 LauncherModernIcon 使用。 -->
+         不随 activity-alias 切换。把鲸鱼娘图标（v6.6.3 起为白底淡蓝圈版）
+         设为 application 级默认图标，原默认猫娘图标保留在 @mipmap/ic_launcher 供 LauncherModernIcon 使用。 -->
     <application
         android:label="@string/app_name"
         android:name="${applicationName}"
@@ -93,13 +93,14 @@
         </activity>
         <!-- launcher alias 共用 MainActivity，运行时始终只启用一个，供用户切换桌面图标。 -->
         <!-- modern（原猫娘默认）/ legacy / minimal_red_note（zzzhhe999 投稿）/ ink_note /
-             minimal_green_note（v6.6.1 起改作鲸鱼娘 B 方案：白底蓝圈）/ whale_maid
-             （COUI 凝光自制 · 鲸鱼娘 A 方案纯白底，默认启用）多选一。
+             minimal_green_note（v6.6.1 起改作鲸鱼娘 B 方案；v6.6.3 起为纯白底版）/
+             whale_maid（COUI 凝光自制 · 鲸鱼娘 A 方案；v6.6.3 起为白底淡蓝圈，默认启用）多选一。
              新增图标 = 这里加一段 alias + MainActivity 的 ICON_ALIASES 表加一条
              + drawable 三件套（见 ic_launcher_ink_note.xml 的层规范）。 -->
         <!-- 注：只有 activity-alias 才会被桌面当作独立入口，Icon 类无法运行时替换图标。
-             v6.6.1 起默认 alias 为 LauncherWhaleMaidIcon：application icon 与桌面默认
-             图标、通知栏/锁屏图标三处统一为鲸鱼娘（A 纯白底），原猫娘默认保留在 modern。 -->
+             v6.6.1 起默认 alias 为 LauncherWhaleMaidIcon，application icon 与桌面默认
+             图标、通知栏/锁屏图标三处统一为鲸鱼娘（v6.6.3 起为白底淡蓝圈默认），
+             原猫娘默认保留在 modern。 -->
         <activity-alias
             android:name=".LauncherModernIcon"
             android:targetActivity=".MainActivity"
@@ -149,7 +150,7 @@
             </intent-filter>
         </activity-alias>
         <!-- 槽位沿用 minimal_green_note 保持存量用户的模式字符串兼容；
-             图标资源已替换为鲸鱼娘 B 方案（纯白底 + 淡蓝细圈）。 -->
+             v6.6.3 起图标资源为鲸鱼娘「纯白底」版（与 whale_maid 槽位互换外观，蓝框成默认）。 -->
         <activity-alias
             android:name=".LauncherMinimalGreenNoteIcon"
             android:targetActivity=".MainActivity"
@@ -163,8 +164,9 @@
             </intent-filter>
         </activity-alias>
         <!-- COUI 凝光自制：大肥鱼 / 鲸鱼娘女仆图标（whale_maid）。
-             v6.6.1 起 A 方案纯白底 + 抠好的角色，monochrome 供主题图标取色；
-             设为默认 alias，与 application icon 一致，通知栏/锁屏稳定显示鲸鱼娘。 -->
+             v6.6.3 起为白底 + 淡蓝细圈版（与 minimal_green_note 槽位互换外观），
+             monochrome 供主题图标取色；设为默认 alias，与 application icon 一致，
+             通知栏/锁屏稳定显示鲸鱼娘。 -->
         <activity-alias
             android:name=".LauncherWhaleMaidIcon"
             android:targetActivity=".MainActivity"

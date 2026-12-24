@@ -48,7 +48,8 @@ class AppIconService {
   );
 
   /// 默认图标模式（清单里唯一 `android:enabled="true"` 的 alias）。
-  /// v6.6.1 起改为鲸鱼娘（A 纯白底），与 application icon 统一。
+  /// v6.6.1 起为鲸鱼娘（与 application icon 统一）；v6.6.3 起该槽位图标内容换成
+  /// 「白底淡蓝圈」版并作为默认（与 minimal_green_note 槽位互换外观，mode 名不变）。
   static const String defaultMode = 'whale_maid';
 
   /// 全部可选图标，顺序即设置页列表的顺序。
@@ -81,20 +82,22 @@ class AppIconService {
       previewAsset: 'assets/images/app_icon_ink_note.webp',
       source: 'liu66uil',
     ),
-    // COUI 凝光（本 fork 自制）：沿用 minimal_green_note 槽位做鲸鱼娘 B 方案。
+    // COUI 凝光（本 fork 自制）：沿用 minimal_green_note 槽位做鲸鱼娘「纯白底」款
+    // （v6.6.3 与 whale_maid 槽位互换外观，蓝框成为默认）。
     // 保留原 mode 字符串，避免存量用户已保存的选择失效。
     AppIconVariant(
       mode: 'minimal_green_note',
-      label: '鲸鱼娘图标（白底淡蓝圈）',
-      shortLabel: '白底蓝圈',
+      label: '鲸鱼娘图标（纯白底）',
+      shortLabel: '纯白底',
       previewAsset: 'assets/images/app_icon_minimal_green_note.webp',
       source: 'COUI 凝光',
     ),
-    // COUI 凝光（本 fork 自制）：大肥鱼 / 鲸鱼娘女仆，A 方案纯白底，默认图标。
+    // COUI 凝光（本 fork 自制）：大肥鱼 / 鲸鱼娘女仆，v6.6.3 起为「白底淡蓝圈」
+    // 并保持默认图标（application icon 与默认桌面 alias 均指向本槽位）。
     AppIconVariant(
       mode: 'whale_maid',
-      label: '鲸鱼娘图标（纯白底 · 默认）',
-      shortLabel: '鲸鱼娘',
+      label: '鲸鱼娘图标（白底淡蓝圈 · 默认）',
+      shortLabel: '白底蓝圈',
       previewAsset: 'assets/images/app_icon_whale_maid.webp',
       source: 'COUI 凝光',
     ),
