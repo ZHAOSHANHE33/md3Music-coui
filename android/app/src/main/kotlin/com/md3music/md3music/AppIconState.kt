@@ -9,10 +9,12 @@ import androidx.annotation.DrawableRes
  * 桌面图标模式与通知栏小图标（单色剪影）的联动状态。
  *
  * Android 的 `NotificationCompat.Builder.setSmallIcon()` 只接受单色 drawable，
- * 状态栏通知、锁屏媒体播放卡片都使用它；而桌面图标由 activity-alias 切换，
- * 两者不会自动同步。这里把当前模式记在原生 SharedPreferences（Dart 侧另存
- * 自己的偏好，互不干扰），让媒体通知 / 普通通知在构建时按当前模式取剪影，
- * 并在切换瞬间广播通知媒体会话重建通知。
+ * 状态栏通知使用它；而桌面图标由 activity-alias 切换，两者不会自动同步。
+ * 这里把当前模式记在原生 SharedPreferences（Dart 侧另存自己的偏好，互不干扰），
+ * 让媒体通知 / 普通通知在构建时按当前模式取剪影，并在切换瞬间广播通知媒体会话重建通知。
+ *
+ * 彩色图标位（ColorOS 下拉通知栏 / 锁屏播放卡片）写死读取 `<application android:icon>`，
+ * v6.6.1 起已直接设为鲸鱼娘（A 纯白底），不再用反射改写 Notification.largeIcon。
  *
  * 新增图标时同步在 [smallIconRes] 里补一条映射，key 与
  * `MainActivity.ICON_ALIASES` / `AppIconService.variants` 保持一致。
@@ -37,12 +39,12 @@ object AppIconState {
             // 导致所有 alias 都返回 DEFAULT，进而永远命中第一项 modern。
             val state = pm.getComponentEnabledSetting(ComponentName(prefix, "$prefix.$alias"))
             if (state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ||
-                (mode == "modern" && state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT)
+                (mode == "whale_maid" && state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT)
             ) {
                 return mode
             }
         }
-        return "modern"
+        return "whale_maid"
     }
 
     @JvmStatic
@@ -60,20 +62,5 @@ object AppIconState {
         "minimal_green_note" -> R.drawable.ic_launcher_minimal_green_note_monochrome
         "whale_maid" -> R.drawable.ic_launcher_whale_maid_monochrome
         else -> R.drawable.ic_launcher_monochrome
-    }
-
-    /**
-     * 仅鲸鱼娘图标提供彩色大图标：ColorOS 的下拉通知栏与锁屏播放卡片在应用图标位置
-     * 显示彩色图案（来自 application icon），而不是单色 smallIcon。媒体通知在没有
-     * 专辑封面时把 largeIcon 设为所选彩色图标，覆盖系统默认猫娘图案；其他图标保持原样。
-     */
-    @JvmStatic
-    fun largeIconBitmap(context: Context): android.graphics.Bitmap? {
-        if (currentMode(context) != "whale_maid") return null
-        return runCatching {
-            android.graphics.BitmapFactory.decodeResource(
-                context.resources, R.drawable.ic_notify_icon_whale_maid
-            )
-        }.getOrNull()
     }
 }

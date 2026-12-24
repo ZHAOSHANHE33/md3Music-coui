@@ -48,14 +48,15 @@ class AppIconService {
   );
 
   /// 默认图标模式（清单里唯一 `android:enabled="true"` 的 alias）。
-  static const String defaultMode = 'modern';
+  /// v6.6.1 起改为鲸鱼娘（A 纯白底），与 application icon 统一。
+  static const String defaultMode = 'whale_maid';
 
   /// 全部可选图标，顺序即设置页列表的顺序。
   static const List<AppIconVariant> variants = <AppIconVariant>[
     AppIconVariant(
       mode: 'modern',
-      label: '默认图标（渐变音符）',
-      shortLabel: '默认',
+      label: '渐变音符图标（原默认）',
+      shortLabel: '音符',
       previewAsset: 'assets/images/app_icon.webp',
       source: 'zzyoxml',
     ),
@@ -80,17 +81,19 @@ class AppIconService {
       previewAsset: 'assets/images/app_icon_ink_note.webp',
       source: 'liu66uil',
     ),
+    // COUI 凝光（本 fork 自制）：沿用 minimal_green_note 槽位做鲸鱼娘 B 方案。
+    // 保留原 mode 字符串，避免存量用户已保存的选择失效。
     AppIconVariant(
       mode: 'minimal_green_note',
-      label: '奶油墨绿极简图标',
-      shortLabel: '墨绿',
+      label: '鲸鱼娘图标（白底淡蓝圈）',
+      shortLabel: '白底蓝圈',
       previewAsset: 'assets/images/app_icon_minimal_green_note.webp',
-      source: 'Yidileidewendu',
+      source: 'COUI 凝光',
     ),
-    // COUI 凝光（本 fork 自制）：大肥鱼 / 鲸鱼娘女仆，浅天蓝渐变底 + 凝光高光。
+    // COUI 凝光（本 fork 自制）：大肥鱼 / 鲸鱼娘女仆，A 方案纯白底，默认图标。
     AppIconVariant(
       mode: 'whale_maid',
-      label: '鲸鱼娘图标（大肥鱼女仆）',
+      label: '鲸鱼娘图标（纯白底 · 默认）',
       shortLabel: '鲸鱼娘',
       previewAsset: 'assets/images/app_icon_whale_maid.webp',
       source: 'COUI 凝光',

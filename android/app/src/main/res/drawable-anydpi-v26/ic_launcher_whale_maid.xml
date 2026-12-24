@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 大肥鱼 / 鲸鱼娘女仆图标（whale_maid，COUI 凝光自制）：给 .LauncherWhaleMaidIcon
-     alias 补 anydpi-v26 自适应层组合。层规范与 ic_launcher_minimal_red_note.xml 一致：
-     background 清透天蓝渐变 + 凝光径向高光满版；foreground 抠好的角色（深蓝女仆装 +
-     抱着白饭的鲸鱼娘，安全区内居中）；monochrome 纯黑剪影（foreground 与 monochrome
-     的 alpha 逐像素一致），供 Android 13+ 主题图标着色。
-     API 24/25 回退仍走 drawable-nodpi 下的同名 webp（已烘焙圆角与渐变）。 -->
+<!-- 大肥鱼 / 鲸鱼娘女仆图标（whale_maid，A 方案纯白底，COUI 凝光自制）：
+     给 .LauncherWhaleMaidIcon alias 补 anydpi-v26 自适应层组合，同时作为
+     <application android:icon>，让 ColorOS 通知栏 / 锁屏播放卡片稳定显示鲸鱼娘。
+     background 纯白满版；foreground 抠好的角色（深蓝女仆装 + 抱着白饭的鲸鱼娘，
+     安全区内居中）；monochrome 纯黑剪影（foreground 与 monochrome 的 alpha
+     逐像素一致），供 Android 13+ 主题图标着色。
+     API 24/25 回退仍走 drawable-nodpi 下的同名 webp（已烘焙圆角）。 -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@drawable/ic_launcher_whale_maid_background"/>
     <foreground android:drawable="@drawable/ic_launcher_whale_maid_foreground"/>
