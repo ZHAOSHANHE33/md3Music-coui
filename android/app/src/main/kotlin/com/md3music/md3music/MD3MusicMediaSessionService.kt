@@ -1,8 +1,10 @@
 package com.md3music.md3music
 
 import android.annotation.SuppressLint
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.hardware.display.DisplayManager
 import android.os.Bundle
 import android.os.IBinder
@@ -30,6 +32,15 @@ import com.ryanheise.just_audio.AudioPlayer
 class MD3MusicMediaSessionService : MediaSessionService(), AudioPlayer.ActiveMediaSessionHost {
 
     private var vivoBootstrapSession: VivoBootstrapSession? = null
+
+    /** 桌面图标切换后重建媒体通知，让状态栏小图标 / 锁屏播放卡片即时换成新图标的剪影。 */
+    private val iconChangedReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            for (session in getSessions()) {
+                runCatching { onUpdateNotification(session, false) }
+            }
+        }
+    }
 
     override fun onActiveMediaSessionChanged(session: MediaSession?) {
         vivoBootstrapSession?.follow(session)
@@ -60,6 +71,11 @@ class MD3MusicMediaSessionService : MediaSessionService(), AudioPlayer.ActiveMed
             )
         )
         super.onCreate()
+        registerReceiver(
+            iconChangedReceiver,
+            IntentFilter(AppIconState.ACTION_APP_ICON_CHANGED),
+            Context.RECEIVER_NOT_EXPORTED,
+        )
         // MD3Music fork v39：vivo 原子随身听（vivomusicmix）的三棵列表树。
         // 岛在能力位放行后会经 MediaBrowserServiceCompat 绑定来取列表（真机实证：
         // external bind action=android.media.browse.MediaBrowserService），而我们
@@ -245,7 +261,7 @@ class MD3MusicMediaSessionService : MediaSessionService(), AudioPlayer.ActiveMed
             actionFactory: MediaNotification.ActionFactory,
             onNotificationChangedCallback: MediaNotification.Provider.Callback
         ): MediaNotification {
-            delegate.setSmallIcon(R.drawable.ic_launcher_monochrome)
+            delegate.setSmallIcon(AppIconState.smallIconRes(context))
             // 按机型选择：非 Flyme 机型直接原样透传 Callback，语义与 media3 默认 Provider
             // 完全一致（只多了上面那行小图标），绝不包装/改写通知对象。
             if (!FlymeLyricBridge.isSupported()) {
@@ -428,7 +444,7 @@ class MD3MusicMediaSessionService : MediaSessionService(), AudioPlayer.ActiveMed
                         this,
                         DefaultMediaNotificationProvider.DEFAULT_CHANNEL_ID
                     )
-                        .setSmallIcon(R.drawable.ic_launcher_monochrome)
+                        .setSmallIcon(AppIconState.smallIconRes(this))
                         .setContentTitle("MD3Music")
                         .setShowWhen(false)
                         .build()
@@ -465,6 +481,7 @@ class MD3MusicMediaSessionService : MediaSessionService(), AudioPlayer.ActiveMed
         null
 
     override fun onDestroy() {
+        runCatching { unregisterReceiver(iconChangedReceiver) }
         AudioPlayer.setMediaSessionServiceHost(null)
         vivoBootstrapSession?.release()
         vivoBootstrapSession = null

@@ -558,6 +558,10 @@ class MainActivity : FlutterActivity() {
                 )
             }
         }
+        // 通知栏小图标 / 锁屏媒体卡片用的是单色剪影，不随 activity-alias 自动变：
+        // 记下当前模式并让媒体会话立即按新图标重建通知（不打断播放）。
+        AppIconState.saveMode(applicationContext, mode)
+        sendBroadcast(Intent(AppIconState.ACTION_APP_ICON_CHANGED).setPackage(packageName))
     }
 
     /// 复用后台（headless）FlutterEngine：线控耳机「唤醒播放」被拉起时，
@@ -2045,7 +2049,7 @@ class MainActivity : FlutterActivity() {
         }
         mcpNotifyId++
         val builder = NotificationCompat.Builder(this, MCP_NOTIFY_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setSmallIcon(AppIconState.smallIconRes(this))
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))

@@ -1,7 +1,7 @@
 name: md3music
 description: "MD3Music - Music player with Material Design 3"
 publish_to: 'none'
-version: 6.5.7+68
+version: 6.5.8+69
 
 environment:
   sdk: ^3.12.0
