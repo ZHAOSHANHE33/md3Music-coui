@@ -20,6 +20,7 @@ import 'core/services/car_with_service.dart';
 import 'core/services/desktop_lyric_service.dart';
 import 'core/services/diagnostic_logger.dart';
 import 'core/services/wallpaper_video.dart';
+import 'coui/auto_update_service.dart';
 import 'core/services/windows_default_font.dart';
 import 'core/services/windows_app_lifecycle.dart' as windows_lifecycle;
 import 'core/services/windows_window_controls.dart';
@@ -278,6 +279,9 @@ Future<(bool, bool, bool, bool, ThemeMode?)> runBootstrap() async {
   // 注册 Android 长按应用图标 Shortcut 回调。
   // initialize 必须在 runApp 之前调用，以便冷启动时能接收到 shortcut 触发。
   if (!kIsWeb && Platform.isAndroid) {
+    // 冷启动时清理自更新遗留的 APK / .part（早于 30 分钟的才删）。
+    // 不能在安装发起后立刻删：系统安装器是异步读取 APK 的，删早了安装必失败。
+    unawaited(AutoUpdateService.cleanupDownloads());
     const quickActions = QuickActions();
     quickActions.initialize((shortcutType) {
       // 应用已就绪时直接处理；否则暂存，由 _AppView 在首帧处理

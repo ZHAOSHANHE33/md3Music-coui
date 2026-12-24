@@ -124,10 +124,11 @@ class _UpdatePageState extends State<UpdatePage> {
         },
       );
       final ok = await AutoUpdateService.installApk(file);
-      if (ok) {
-        // 安装已发起：清理本次及历史遗留的 APK，避免长期占用应用支持目录
-        await AutoUpdateService.cleanupDownloads();
-      } else if (mounted) {
+      // 安装发起后绝对不能马上删 APK：installApk 只是 startActivity 拉起系统
+      // 安装器后立即返回，安装器随后才异步读取该文件，提前删除会让安装静默失败，
+      // 再次点击下载又重复被删（v6.6.0 的死循环）。
+      // 遗留安装包统一由下次冷启动时的 cleanupDownloads() 清理。
+      if (!ok && mounted) {
         _toast('已下载 APK，请手动打开安装：${file.path}');
       }
     } catch (e) {

@@ -196,16 +196,30 @@ class AutoUpdateService {
     return dir;
   }
 
-  /// 清理 updates 目录下遗留的 APK / .part 安装包（安装完成或换版本时调用）。
-  static Future<void> cleanupDownloads() async {
+  /// 清理 updates 目录下遗留的 APK / .part 安装包。
+  ///
+  /// 只能在安全时机调用（如应用冷启动）：`installApk` 只是 startActivity 拉起
+  /// 系统安装器后立刻返回，安装器随后才异步读取 FileProvider 指向的 APK。
+  /// v6.6.0 在安装发起后立即删除，安装器读不到文件导致安装静默失败，下次再点
+  /// 下载又重复被删——死循环。这里保留 [minAge]：跳过太新的文件，确保即便
+  /// 冷启动时系统安装器正打开着，也不会把刚拉起的那一份误删。
+  static Future<void> cleanupDownloads({
+    Duration minAge = const Duration(minutes: 30),
+  }) async {
     try {
       final dir = await downloadDir();
+      final now = DateTime.now();
       for (final entity in dir.listSync()) {
-        if (entity is File &&
-            (entity.path.endsWith(preferredAsset) ||
-                entity.path.endsWith('$preferredAsset.part'))) {
-          entity.deleteSync();
+        if (entity is! File) continue;
+        final path = entity.path;
+        if (!path.endsWith(preferredAsset) &&
+            !path.endsWith('$preferredAsset.part')) {
+          continue;
         }
+        try {
+          if (now.difference(entity.lastModifiedSync()) < minAge) continue;
+          entity.deleteSync();
+        } catch (_) {}
       }
     } catch (_) {}
   }
