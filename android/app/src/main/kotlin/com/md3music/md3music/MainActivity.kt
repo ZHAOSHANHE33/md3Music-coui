@@ -142,7 +142,7 @@ class MainActivity : FlutterActivity() {
          * 3. res 下补 drawable-anydpi-v26/ic_launcher_<mode>.xml + 三个图层资源。
          * 顺序即设置页的展示顺序，勿随意调整（已保存的模式字符串不受影响）。
          */
-        private val ICON_ALIASES: Map<String, String> = linkedMapOf(
+        internal val ICON_ALIASES: Map<String, String> = linkedMapOf(
             "modern" to "LauncherModernIcon",
             "legacy" to "LauncherLegacyIcon",
             "minimal_red_note" to "LauncherMinimalRedNoteIcon",

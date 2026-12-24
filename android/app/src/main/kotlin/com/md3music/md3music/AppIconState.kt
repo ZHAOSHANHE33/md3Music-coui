@@ -1,6 +1,8 @@
 package com.md3music.md3music
 
+import android.content.ComponentName
 import android.content.Context
+import android.content.pm.PackageManager
 import androidx.annotation.DrawableRes
 
 /**
@@ -22,9 +24,24 @@ object AppIconState {
     private const val KEY_MODE = "mode"
 
     @JvmStatic
-    fun currentMode(context: Context): String =
-        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-            .getString(KEY_MODE, "modern") ?: "modern"
+    fun currentMode(context: Context): String {
+        val saved = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_MODE, null)
+        if (!saved.isNullOrEmpty() && MainActivity.ICON_ALIASES.containsKey(saved)) return saved
+        // 存量升级兜底：此前已在设置页选过新图标，但原生侧尚未记录模式；
+        // 直接从当前启用的 launcher alias 反推，避免让用户再手动切一次。
+        val pm = context.packageManager
+        val prefix = MainActivity::class.java.name.substringBeforeLast('.')
+        for ((mode, alias) in MainActivity.ICON_ALIASES) {
+            val state = pm.getComponentEnabledSetting(ComponentName(prefix, alias))
+            if (state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ||
+                (mode == "modern" && state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT)
+            ) {
+                return mode
+            }
+        }
+        return "modern"
+    }
 
     @JvmStatic
     fun saveMode(context: Context, mode: String) {
