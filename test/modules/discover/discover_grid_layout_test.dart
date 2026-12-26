@@ -252,7 +252,7 @@ void main() {
   });
 
   group('平台默认布局', () {
-    test('Windows 便携版默认每日推荐/新歌速递 2×1、其余整行；安卓端保持四个 2×1 矩形', () {
+    test('默认隐藏新碟上架；Windows 便携版每日推荐/新歌速递 2×1、其余整行；安卓刷歌推荐整行、其余主区块保持默认档', () {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
       try {
         final windowsDefaults = DiscoverSectionConfig.platformDefaults();
@@ -270,9 +270,14 @@ void main() {
           expect(windowsDefaults.sizeOf(section), DiscoverSectionSize.full,
               reason: '${section.name} 在 Windows 默认应为整行');
         }
-        // 与运行中便携版保存的布局一致：隐藏概念新歌速递、概念卡片 5~8，
+        // 与运行中便携版保存的布局一致：隐藏新碟上架、概念新歌速递、概念卡片 5~8，
         // 卡片 UI 全关，外形全圆角。
-        expect(windowsDefaults.hidden, {DiscoverSection.conceptNewSong});
+        expect(windowsDefaults.hidden, {
+          DiscoverSection.conceptNewSong,
+          DiscoverSection.newAlbums,
+        });
+        expect(windowsDefaults.visible,
+            isNot(contains(DiscoverSection.newAlbums)));
         expect(windowsDefaults.hiddenCardSlots,
             kDefaultHiddenConceptCardSlots);
         expect(windowsDefaults.cardUiSections, isEmpty);
@@ -282,14 +287,27 @@ void main() {
         debugDefaultTargetPlatformOverride = null;
       }
       final androidDefaults = DiscoverSectionConfig.platformDefaults();
+      expect(androidDefaults.hidden, {
+        DiscoverSection.conceptNewSong,
+        DiscoverSection.newAlbums,
+      });
+      expect(androidDefaults.visible, isNot(contains(DiscoverSection.newAlbums)));
+      for (final section in [
+        DiscoverSection.daily,
+        DiscoverSection.newSongs,
+      ]) {
+        expect(androidDefaults.sizeOf(section), DiscoverSectionSize.wide,
+            reason: '${section.name} 在安卓默认应为 2×1 矩形');
+      }
+      expect(androidDefaults.sizeOf(DiscoverSection.homeDiscover),
+          DiscoverSectionSize.full,
+          reason: '刷歌推荐在安卓默认应为整行列表');
       for (final section in [
         DiscoverSection.daily,
         DiscoverSection.newSongs,
         DiscoverSection.newAlbums,
         DiscoverSection.homeDiscover,
       ]) {
-        expect(androidDefaults.sizeOf(section), DiscoverSectionSize.wide,
-            reason: '${section.name} 在安卓默认应为 2×1 矩形');
         expect(androidDefaults.shapeOf(section), DiscoverCardShape.rounded,
             reason: '${section.name} 在安卓默认/恢复默认后应为圆角');
       }

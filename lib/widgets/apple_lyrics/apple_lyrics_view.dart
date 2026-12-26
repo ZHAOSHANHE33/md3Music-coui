@@ -442,6 +442,17 @@ class _AppleLyricsViewState extends State<AppleLyricsView>
   /// （onEnd）后移除底层，停止模糊烘焙与绘制开销。
   bool _selectionUnderlayVisible = false;
 
+  /// onLongPressDown 时按「按下瞬间」行位预先命中的行索引，避免 500ms 长按时限内
+  /// 弹簧滚动/副行高度动画改变行位后，再用旧坐标命中到偏上几行的行。
+  int _selectionPressDownIndex = -1;
+
+  /// 选择模式专用行槽缓存（顶坐标与槽高）：选择层给所有带翻译的行都画副行块，
+  /// 而普通播放行位只按副行实际展开进度（如仅当前行）预留空间——两者直接混用会
+  /// 让非当前行副行溢出槽位、与相邻行块重叠。进入选择时一次性生成完整副行预留的
+  /// 行槽，选择层绘制、命中测试统一使用；退出选择置回 null 恢复普通口径。
+  List<double>? _selectionSlotTops;
+  List<double>? _selectionSlotHeights;
+
   /// 选择模式行块化 painter（进入模式时懒创建，见 build；释放见 [_disposeSelectionPainters]）。
   _LyricSelectionPainter? _selectionPainter;
 
@@ -3784,6 +3795,7 @@ class _AppleLyricsViewState extends State<AppleLyricsView>
         _currentLineIndex >= 0 &&
         widget.isPlaying &&
         !fastLineSwitch &&
+        !_scrollController.suppressFollow &&
         !_scrollController.isUserScrolling &&
         !_scrollController.isWaitingForAutoReturn) {
       final bool staggerOff =
@@ -5134,6 +5146,12 @@ class _AppleLyricsViewState extends State<AppleLyricsView>
     _textRepaint.fireRepaint();
   }
 
+  /// 长按按下瞬间：立即按当前画面行位记录命中行，锁定用户手指下压的那一行。
+  void _onSelectionLongPressDown(LongPressDownDetails details) {
+    if (_cleanedLines.isEmpty) return;
+    _selectionPressDownIndex = _hitTestLineAt(details.localPosition.dy);
+  }
+
   /// 长按起始：命中歌词行 → 触感 + 进入选择模式并选中该行。
   /// TV 构建不注册长按入口（见 build 的 kTvBuild 门控），此处无需再判。
   void _onSelectionLongPressStart(LongPressStartDetails details) {
@@ -5147,6 +5165,10 @@ class _AppleLyricsViewState extends State<AppleLyricsView>
       _selectionHoverIndex = index;
       // 冻结自动跟随与 5s 回弹：选择期间画面静止
       _scrollController.suppressFollow = true;
+      // 选择层给所有翻译行画副行块：换用完整副行预留行槽，并补偿 posY
+      // 让手指按下的那一行顶保持在原屏幕位置不动
+      final slotShift = _buildSelectionSlots(index);
+      _scrollController.shiftPosition(slotShift);
       // 记录卡拉OK层当前每行 scale 快照：行块层淡入期间逐行插值到 1.0，
       // 保证切换瞬间非当前行大小连续（卡拉OK层缩放 → 行块层正常大小的连贯过渡）
       _selectionStartScales = List<double>.of(_reusedPerLineScales);
@@ -5176,6 +5198,10 @@ class _AppleLyricsViewState extends State<AppleLyricsView>
   void _onSelectionLongPressEnd([LongPressEndDetails? details]) {
     if (!_selection.isActive) return;
     _selectionHoverIndex = -1;
+    _selectionPressDownIndex = -1;
+    // 结束边缘自动滚动留下的拖动标记（suppressFollow 下不注入惯性），
+    // 避免 isConverged 一直为 false 让 Ticker 满帧空转。
+    _scrollController.onUserScrollEnd(velocity: 0);
     _textRepaint.fireRepaint();
     setState(() {}); // 显示顶部/底部操作栏
   }
@@ -5229,6 +5255,8 @@ class _AppleLyricsViewState extends State<AppleLyricsView>
   /// 释放选择 painter 与过渡动画资源（退出选择模式 / dispose 时调用；
   /// dispose 阶段不能走 setState，故拆成独立函数）。
   void _disposeSelectionPainters() {
+    _selectionSlotTops = null;
+    _selectionSlotHeights = null;
     _selectionAnimTimer?.cancel();
     _selectionAnimTimer = null;
     _selectionFlipAt.clear();
@@ -5687,6 +5715,7 @@ class _AppleLyricsViewState extends State<AppleLyricsView>
                     ? _triggerDoubleTapSeek
                     : null,
                 // 长按选择（TV 无触屏长按选择语义，不注册入口，也免去焦点接线）
+                onLongPressDown: kTvBuild ? null : _onSelectionLongPressDown,
                 onLongPressStart: kTvBuild ? null : _onSelectionLongPressStart,
                 onLongPressMoveUpdate:
                     kTvBuild ? null : _onSelectionLongPressMoveUpdate,

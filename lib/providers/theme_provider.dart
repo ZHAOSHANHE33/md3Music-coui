@@ -31,6 +31,7 @@ class ThemeProvider extends ChangeNotifier {
   // 进度条是否跟随当前歌曲封面主色（玻璃本体仍跟主题色）。默认开启（预览版）。
   static const String _couiCoverTintKey = 'coui_surface_cover_tint';
   static const String _manualSeedKey = 'manual_seed_color';
+  static const Color defaultManualSeedColor = Color(0xFF8C4A00);
   static const String _oledBlackKey = 'use_oled_black';
   // 「显示大小」档位（安卓系统同名设置的语义，见 core/layout/ui_density.dart）
   static const String _displayScaleKey = 'ui_display_scale';

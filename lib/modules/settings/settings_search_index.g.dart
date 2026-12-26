@@ -248,6 +248,7 @@ const List<({String label, String category, String subpage, String aliases})>
   (label: '始终关闭', category: '遥控器', subpage: '', aliases: ''),
   (label: '桌面快捷方式', category: '桌面快捷方式', subpage: '', aliases: '快捷方式 快捷 长按'),
   (label: '主页 Tab 管理', category: '主页管理', subpage: '', aliases: 'tab 标签页 主页'),
+  (label: '封面流歌单源', category: '主页管理', subpage: '', aliases: '封面流 数据源 歌单源 每日推荐 私人FM 红心 探索 小众 刷歌推荐 source'),
   (label: 'AI 代理接口', category: 'AI 代理', subpage: '', aliases: 'AI 代理 mcp 大模型 智能体 claude 调用'),
   (label: '启用 MCP 服务', category: 'AI 代理', subpage: '', aliases: 'AI 代理 接口 mcp 大模型 智能体 claude 调用 开关'),
   (label: '只读模式', category: 'AI 代理', subpage: '', aliases: '只读模式 权限 禁止 控制 播放'),

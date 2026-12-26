@@ -73,6 +73,7 @@ import 'accompany_toggle.dart';
 import 'widgets/low_res_blur.dart';
 import 'audio_quality_dialog.dart';
 import 'sleep_timer_sheet.dart';
+import 'play_mode_picker_sheet.dart';
 import 'speed_picker_sheet.dart';
 import 'song_info_page.dart';
 import 'lyrics_share/lyrics_share_lines.dart';
@@ -121,6 +122,7 @@ import 'dlna_cast_sheet.dart';
 import 'full_player_route.dart';
 import 'lyric_flight_batcher.dart';
 import 'playback_center_sheet.dart';
+import 'player_blacklist_section.dart';
 // 只引入形变槽位：PlayerCoverSlot 内部转发到 player_cover_morph.dart 的登记簿，
 // 本文件不直接用登记簿或纯函数，少引一个包就少一条 unused_import。
 import 'player_cover_morph.dart';
@@ -130,6 +132,7 @@ import 'cover_switch_physics.dart';
 import 'player_page_role.dart';
 import 'player_zen_bridge.dart';
 import 'widgets/cover_flip_crossfade.dart';
+import 'widgets/cover_swipe_gesture.dart';
 import 'widgets/edge_fade_mask.dart';
 import 'widgets/song_danmaku_host.dart';
 import 'player_tab_layout.dart';
@@ -5182,6 +5185,15 @@ class _AmStyleFullPlayerState extends State<AmStyleFullPlayer>
                 AppHaptics.tick(HapticCategory.transport);
                 playerProvider.cyclePlayMode();
               },
+              onLongPress: () {
+                AppHaptics.tick(HapticCategory.transport);
+                showPlayModePickerSheet(
+                  context: context,
+                  currentMode: playerProvider.currentPlayMode,
+                  onSelected: playerProvider.selectPlayMode,
+                );
+              },
+              semanticLabel: '播放模式',
             ),
           ),
         ),
@@ -5263,6 +5275,7 @@ class _AmStyleFullPlayerState extends State<AmStyleFullPlayer>
     VoidCallback? onTap,
     VoidCallback? onLongPress,
     String? debugLabel,
+    String? semanticLabel,
   }) {
     final body = SizedBox(
       width: 48,
@@ -5284,6 +5297,17 @@ class _AmStyleFullPlayerState extends State<AmStyleFullPlayer>
       customBorder: const CircleBorder(),
       child: body,
     );
+    if (semanticLabel != null) {
+      return Semantics(
+        container: true,
+        button: true,
+        label: semanticLabel,
+        onTap: onTap,
+        onLongPress: onLongPress,
+        child: ExcludeSemantics(child: inkWell),
+      );
+    }
+    return inkWell;
   }
 
   /// 合并后的播放模式图标：心动优先，其次随机，再看循环模式。
@@ -6104,6 +6128,11 @@ class _AmStyleFullPlayerState extends State<AmStyleFullPlayer>
                                 },
                               );
                             },
+                          ),
+                          PlayerBlacklistSection(
+                            song: song,
+                            hostContext: rootContext,
+                            onCloseMenu: () => Navigator.pop(sheetContext),
                           ),
                           // 车机面板没有「播放与输出」入口（窄容器塞不下），
                           // 投屏只能留这一格；触屏形态一律走顶栏音质格打开的面板。

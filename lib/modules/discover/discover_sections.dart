@@ -231,11 +231,11 @@ class DiscoverSectionConfig {
     this.availableCardCount = -1,
   });
 
-  /// 全平台默认：五个主区块全部显示；概念新歌速递默认隐藏（opt-in）；
+  /// 默认布局：新碟上架、概念新歌速递默认隐藏（opt-in，可在编辑态「添加组件」恢复）；
   /// 概念发现卡片组默认开启——冷启动即请求并渲染，不依赖用户先进编辑态。
   /// 已保存过配置的用户不受影响。
-  static DiscoverSectionConfig platformDefaults() => const DiscoverSectionConfig(
-        order: [
+  static DiscoverSectionConfig platformDefaults() => DiscoverSectionConfig(
+        order: const [
           DiscoverSection.personalFm,
           DiscoverSection.daily,
           DiscoverSection.newSongs,
@@ -256,6 +256,7 @@ class DiscoverSectionConfig {
         ],
         hidden: {
           DiscoverSection.conceptNewSong,
+          DiscoverSection.newAlbums,
         },
         // 全平台默认隐藏概念卡片 5~8，避免冷启动铺出过多整行概念卡片；
         // 用户可在编辑态「添加组件」里按需找回。前四张默认展示。
@@ -355,10 +356,12 @@ class DiscoverSectionConfig {
 
   /// 平台默认档位：
   /// - Windows 便携版：每日推荐与新歌速递并排为 2×1，其余模块整行
-  ///   （私人 FM、新碟上架、刷歌推荐、概念卡片全整行）；
-  /// - 其余平台沿用模块默认档（安卓为私人 FM 整行 + 四个 2×1 矩形两两一行）。
+  ///   （私人 FM、刷歌推荐、概念卡片全整行）；
+  /// - 安卓端：刷歌推荐同为整行，其余沿用模块默认档（每日推荐/新歌速递 2×1）。
   static DiscoverSectionSize platformDefaultSizeOf(DiscoverSection section) {
-    if (!isWindowsDesktop) return section.defaultSize;
+    if (!isWindowsDesktop && section != DiscoverSection.homeDiscover) {
+      return section.defaultSize;
+    }
     return switch (section) {
       DiscoverSection.daily ||
       DiscoverSection.newSongs => DiscoverSectionSize.wide,

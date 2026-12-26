@@ -428,8 +428,6 @@ A: Rust 的 TLS 依赖（`ring` crate）需要交叉编译为 Android 平台的 
 
 A: 该开关仅在魅族 Flyme 机型上出现（由设备能力探测决定），其他品牌不显示。
 
-<a id="sponsor"></a>
-
 ## 🤝 致谢
 
 - [EchoMusic](https://github.com/hoowhoami/EchoMusic) — UI 设计和架构参考
@@ -460,6 +458,8 @@ A: 该开关仅在魅族 Flyme 机型上出现（由设备能力探测决定）�
 - [BoomingMusic](https://github.com/mardous/BoomingMusic) / [ArchiveTune](https://github.com/rukamori/ArchiveTune) — 播控面板启动失败回退与 Android 11+ 包可见性处理参考
 - [Mornye](https://github.com/mornyeapp/Mornye) — 年度回顾与歌词分享卡片的设计与交互参考（LGPL-3.0 / GPL-3.0）
 - [lyric-card-generator](https://github.com/spacedge/lyric-card-generator) — 歌词分享卡片的模板、封面动态取色与中文断行排版参考（AGPL-3.0）
+- [MotionPhotoStudio](https://github.com/yingxingyswx-design/MotionPhotoStudio) — 歌词分享卡片实况照片（Android Motion Photo 1.0 单文件）的 XMP 字段与封装格式参考（MIT）
+- [flutter\_quick\_video\_encoder](https://github.com/chipweinberger/flutter_quick_video_encoder) — 实况照片逐帧视频编码的 MediaCodec 流程与 RGBA→YUV420 转换口径参考（Unlicense）
 ***
 
 ## 👥 贡献者
@@ -484,6 +484,7 @@ A: 该开关仅在魅族 Flyme 机型上出现（由设备能力探测决定）�
   <a href="https://github.com/YYan99"><img src="https://avatars.githubusercontent.com/u/74341446?v=4&s=80" width="80" height="80" alt="YYan99" title="YYan99" /></a>
   <a href="https://github.com/dwj20011206"><img src="https://avatars.githubusercontent.com/u/227370700?v=4&s=80" width="80" height="80" alt="dwj20011206" title="dwj20011206" /></a>
   <a href="https://github.com/WhiteMoon319"><img src="https://avatars.githubusercontent.com/u/194059949?v=4&s=80" width="80" height="80" alt="WhiteMoon319" title="WhiteMoon319" /></a>
+  <a href="https://github.com/cainiao-DaDiao"><img src="https://avatars.githubusercontent.com/u/348711373?v=4&s=80" width="80" height="80" alt="cainiao-DaDiao" title="cainiao-DaDiao" /></a>
 </p>
 
 ***

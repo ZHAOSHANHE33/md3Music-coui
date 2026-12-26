@@ -25,12 +25,11 @@ Widget _layout(DiscoverSectionConfig config, VoidCallback onEdit, {Widget? statu
 
 Finder _cell(DiscoverSection section) => find.byKey(ValueKey('cell-${section.name}'));
 
-/// 全平台默认可见顺序：五个主区块 + 概念卡片 1~4、9、10（5~8 默认隐藏）。
+/// 默认可见顺序：新碟上架/概念新歌与概念卡片 5~8 默认隐藏，其余按序显示。
 const List<DiscoverSection> _defaultVisibleSections = [
   DiscoverSection.personalFm,
   DiscoverSection.daily,
   DiscoverSection.newSongs,
-  DiscoverSection.newAlbums,
   DiscoverSection.homeDiscover,
   DiscoverSection.conceptCard1,
   DiscoverSection.conceptCard2,
@@ -44,11 +43,12 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  test('默认五个主区块全显示，概念新歌与概念卡片 5~8 隐藏；概念卡片组默认开启', () async {
+  test('默认新碟上架、概念新歌与概念卡片 5~8 隐藏；概念卡片组默认开启', () async {
     final config = await DiscoverSectionConfig.load();
     expect(config.visible, _defaultVisibleSections);
     expect(config.hidden, {
       DiscoverSection.conceptNewSong,
+      DiscoverSection.newAlbums,
     });
     expect(config.hiddenCardSlots, kDefaultHiddenConceptCardSlots);
     // 改档位/旋转必须保留默认隐藏槽位，否则编辑一次就会把 5~8 重新露出来。
@@ -77,6 +77,7 @@ void main() {
     expect(restored.hidden, {
       DiscoverSection.newSongs,
       DiscoverSection.conceptNewSong,
+      DiscoverSection.newAlbums,
     });
     expect((await SharedPreferences.getInstance()).getKeys(), {DiscoverSectionConfig.preferenceKey});
   });
@@ -151,13 +152,12 @@ void main() {
     expect((await DiscoverSectionConfig.load()).visible, _defaultVisibleSections);
   });
 
-  testWidgets('宽屏：FM 整行，其余默认 wide 2×1 两两一行；编辑只在页尾出现', (tester) async {
-    tester.view.physicalSize = const Size(1200, 600);
+  testWidgets('宽屏：FM/刷歌整行，每日推荐与新歌速递 2×1 并排；编辑只在页尾出现', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     var edits = 0;
-    // 只显示 5 个主区块（其余概念区块/卡片槽位隐藏），否则页尾编辑按钮会被
-    // 额外槽位顶得更远，滚 -900 到不了。
+    // 只显示 5 个主区块（其余概念区块/卡片槽位隐藏），便于直接核对排布与页尾编辑按钮。
     final shown = DiscoverSectionConfig(
       hidden: DiscoverSection.values
           .where((s) => ![
@@ -171,24 +171,28 @@ void main() {
     );
     await tester.pumpWidget(_layout(shown, () => edits++));
     await tester.pumpAndSettle();
+    final fmWidth = tester.getSize(_cell(DiscoverSection.personalFm)).width;
     final daily = tester.getRect(_cell(DiscoverSection.daily));
     final home = tester.getRect(_cell(DiscoverSection.homeDiscover));
     final songs = tester.getRect(_cell(DiscoverSection.newSongs));
     final albums = tester.getRect(_cell(DiscoverSection.newAlbums));
     // 整行 FM 占满内容宽（左右各 16 页边距）。
-    expect(tester.getSize(_cell(DiscoverSection.personalFm)).width, 1200 - 32);
-    // 四个 wide 档：每行两个；格宽 = (宽 - 左右各 32 - 间距 12×3) / 4，
-    // wide 2×1 = 格宽×2 + 间距 12。
-    expect(daily.width, closeTo((1200 - 64 - 36) / 4 * 2 + 12, 0.01));
-    expect(home.width, closeTo((1200 - 64 - 36) / 4 * 2 + 12, 0.01));
-    // 新默认顺序 FM/每日/新歌/新碟/刷歌 → 两两一行。
+    expect(fmWidth, 1200 - 32);
+    // 格宽 = (宽 - 左右各 32 - 间距 12×3) / 4，wide 2×1 = 格宽×2 + 间距 12。
+    final wideW = (1200 - 64 - 36) / 4 * 2 + 12;
+    expect(daily.width, closeTo(wideW, 0.01));
+    expect(songs.width, closeTo(wideW, 0.01));
+    expect(albums.width, closeTo(wideW, 0.01));
+    // 每日/新歌 2×1 同一行；新碟单独一行 wide；刷歌整行与 FM 同宽。
     expect(daily.top, songs.top);
-    expect(albums.top, home.top);
-    expect(songs.width, albums.width);
     expect(songs.left, greaterThan(daily.left));
+    expect(albums.top, greaterThan(daily.top));
+    expect(home.top, greaterThan(albums.top));
+    expect(home.width, closeTo(fmWidth, 0.01));
     final edit = find.byKey(const ValueKey('discover-edit'));
-    expect(edit.hitTestable(), findsNothing);
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, -900));
+    // 编辑按钮在所有区块之后（页尾），不在网格块中间。
+    expect(tester.getTopLeft(edit).dy, greaterThan(home.bottom));
+    await tester.ensureVisible(edit);
     await tester.pumpAndSettle();
     expect(edit.hitTestable(), findsOneWidget);
     await tester.tap(edit);
@@ -443,7 +447,8 @@ void main() {
     final loaded = await DiscoverSectionConfig.load();
     expect(loaded.shapeOf(DiscoverSection.daily), DiscoverCardShape.cookie);
     expect(loaded.shapeOf(DiscoverSection.newSongs), DiscoverCardShape.rounded);
-    expect(loaded.shapeOf(DiscoverSection.homeDiscover), DiscoverCardShape.clover);
+    // 刷歌默认整行：整行档固定圆角，load 时非圆角外形回落圆角。
+    expect(loaded.shapeOf(DiscoverSection.homeDiscover), DiscoverCardShape.rounded);
     // 从 v1（没有 shapes 字段）加载走默认外形。
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(DiscoverSectionConfig.preferenceKey, jsonEncode({'order': ['daily'], 'hidden': []}));

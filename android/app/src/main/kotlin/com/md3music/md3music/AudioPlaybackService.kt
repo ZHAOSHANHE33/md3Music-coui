@@ -3151,8 +3151,13 @@ class AudioPlaybackService : Service() {
     }
 
     /// v69：推进「会话身份账本」——showNotification 与 FGS 被拒兜底分支共用同一口径。
-    /// 仅真换歌（mediaId 非空且变化）才自增代次并清 lyric 缓存；随后缓存稳定歌曲元数据
+    /// 仅真换歌（mediaId 非空且变化）才推进代次并清 lyric 缓存；随后缓存稳定歌曲元数据
     /// （originalTitle/originalArtist/lastArtUrl，蓝牙歌词不能覆盖此处）。返回推进后的代次。
+    /// v71：代次改为向 fork 的进程级单调分配器领取（`AudioPlayer.nextSessionMetadataGeneration`）。
+    /// 硬规则：**禁止 Service 实例内自增**——AudioPlayer/latest 水位随 FlutterEngine 进程内常驻，
+    /// 而本 Service 会被 idle keepalive / 前台启动被拒 / 系统回收独立销毁重建；实例内从 0 重计
+    /// 会让新请求长期小于旧水位，被 fork 的 registerExternalMetadataGeneration 静默拒绝，
+    /// 表现为偶发不补传 MediaSession 封面，直到服务侧计数重新追平旧水位（手动切几首）才恢复。
     private fun advanceSessionIdentity(
         mediaId: String,
         title: String,
@@ -3161,7 +3166,7 @@ class AudioPlaybackService : Service() {
     ): Long {
         if (mediaId.isNotEmpty() && mediaId != originalMediaId) {
             originalMediaId = mediaId
-            metadataGeneration++
+            metadataGeneration = AudioPlayer.nextSessionMetadataGeneration()
             if (currentLyricInfoMediaId.isNotEmpty() &&
                 currentLyricInfoMediaId != mediaId) {
                 currentLyricInfo = ""

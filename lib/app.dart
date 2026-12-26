@@ -70,6 +70,7 @@ import 'core/widgets/app_background.dart';
 import 'core/widgets/desktop_input_layer.dart';
 import 'core/widgets/desktop_playback_keys.dart';
 import 'core/widgets/desktop_snack_host.dart';
+import 'core/widgets/gapless_skip_notice.dart';
 import 'core/widgets/page_reveal_backdrop.dart';
 import 'core/widgets/safe_insets_guard.dart';
 import 'core/widgets/windows_window_frame.dart';
@@ -116,6 +117,7 @@ import 'modules/player/player_drag_overlay.dart';
 import 'widgets/playlist_cover_hero.dart';
 import 'widgets/player_seek_bar.dart';
 import 'modules/player/player_cover_morph_layer.dart';
+import 'modules/player/cover_morph_prewarm.dart';
 import 'widgets/play_next_flight.dart';
 import 'modules/player/player_cover_shadow.dart';
 import 'modules/player/car_mode_panel.dart';
@@ -1106,6 +1108,10 @@ class _AppViewState extends State<_AppView> {
                             // 封面连贯形变层：必须排在 PlayerDragOverlay **之后**，
                             // 否则形变中的封面会被跟手预览页盖住。
                             PlayerCoverMorphLayer(),
+                            // 封面形变飞行层纹理预热的全局宿主：只喂输入/挂监听，
+                            // 不绘制、不占布局（返回 SizedBox.shrink）。放顶层是因为
+                            // 冷启动从未进过播放页也要能预热（mini 条不是常驻挂载）。
+                            const CoverMorphPrewarmHost(),
                             // 歌单封面连贯过渡的 pane 路径飞行层（详情面板嵌套
                             // Navigator 内的 push 没有 HeroController 观察者，框架
                             // Hero 不飞，由该层自绘；根 Navigator 路径走框架 Hero）。
@@ -1113,6 +1119,11 @@ class _AppViewState extends State<_AppView> {
                             // 「下一首播放」封面跳水动画层：与形变层同处设计像素空间，
                             // 必须排在最末（球要画在最上面，越过形变层与歌单封面飞行层）。
                             PlayNextFlightLayer(),
+                            // 无缝衔接实际跳过首尾静音后，顶部居中的短暂提示。
+                            // 不接收点击，跨路由显示，也不参与页面布局。
+                            const Positioned.fill(
+                              child: GaplessSkipNoticeOverlay(),
+                            ),
                           ],
                         ),
                       ),

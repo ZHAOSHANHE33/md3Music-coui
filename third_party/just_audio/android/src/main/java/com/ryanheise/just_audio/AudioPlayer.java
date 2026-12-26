@@ -92,6 +92,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 public class AudioPlayer implements MethodCallHandler, Player.Listener, MetadataOutput {
     public static final int ERROR_ABORT = 10000000;
@@ -108,6 +109,8 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
     private final BetterEventChannel focusEventChannel;
     // MD3Music fork（D8）：音频模式（通话）变化事件通道，转发 AudioManager 模式值。
     private final BetterEventChannel callModeEventChannel;
+    // MD3Music fork（无缝衔接·边缘静音）：实际跳过时长通知通道。
+    private final BetterEventChannel gaplessEventChannel;
     // MD3Music fork: 焦点事件监听引用（dispose 时按同一引用注销）
     private AudioFocusManager.AudioFocusEventListener focusEventListener;
     // MD3Music fork（D8）：API 31+ 音频模式监听引用（dispose 时注销）。
@@ -154,6 +157,13 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
     /// 处理器在 buildAudioSink 时创建（每个 AudioPlayer 独立），Dart 侧先到时在这里补发。
     private volatile AutoMixEqProcessor automixEqProcessor;
     private volatile float[] pendingAutomixEqDb = new float[] {0f, 0f, 0f};
+
+    /// MD3Music fork（无缝衔接·跳过首尾静音）：一个播放器可能建立多个 sink
+    /// （默认 MediaCodec 渲染器、ALAC 前置渲染器和 FLAC 扩展渲染器各一个）。
+    /// 每个 sink 有自己的 PCM 处理器，必须全部登记并广播开关，不能只更新最后建成的那个。
+    private final List<EdgeSilenceAudioProcessor> edgeSilenceProcessors =
+            new CopyOnWriteArrayList<>();
+    private volatile boolean pendingEdgeSilenceSkipEnabled = false;
 
     /// MD3Music fork（D4）：本实例是否配置了 handleAudioFocus（主播放器 true；
     /// aux / 伴唱 false）。owner 认领据此过滤 aux。
@@ -225,6 +235,9 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
       return false;
     }
 
+    // MD3Music fork v71：播放器侧水位（拒旧用），进程内只增不减；代次本身由
+    // SessionMetadataGeneration.next() 进程级发放，禁止依赖 AudioPlaybackService 实例字段自增
+    //（Service 重建会回退，导致新请求被这里的 `generation < latest` 静默拒绝）。
     private volatile long latestExternalMetadataGeneration;
     private PendingSessionMetadataUpdate pendingSessionMetadataUpdate;
     // MD3Music fork: 音量均衡（响度归一）增益装饰器。在 buildAudioSink 时创建，
@@ -362,6 +375,8 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
         // MD3Music fork（D8）：音频模式（通话）事件通道。
         callModeEventChannel = new BetterEventChannel(
                 messenger, "com.ryanheise.just_audio.call_mode_events." + id);
+        gaplessEventChannel = new BetterEventChannel(
+                messenger, "com.ryanheise.just_audio.gapless_events." + id);
         processingState = ProcessingState.idle;
         if (audioLoadConfiguration != null) {
             Map<?, ?> loadControlMap = (Map<?, ?>)audioLoadConfiguration.get("androidLoadControl");
@@ -914,6 +929,10 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
                 setSkipSilenceEnabled((Boolean) call.argument("enabled"));
                 result.success(new HashMap<String, Object>());
                 break;
+            case "setEdgeSilenceSkip":
+                setEdgeSilenceSkip(Boolean.TRUE.equals(call.argument("enabled")));
+                result.success(new HashMap<String, Object>());
+                break;
             case "setLoopMode":
                 setLoopMode((Integer) call.argument("loopMode"));
                 result.success(new HashMap<String, Object>());
@@ -1360,6 +1379,13 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
                             pendingAutomixEqDb[1],
                             pendingAutomixEqDb[2]);
                     automixEqProcessor = automixEq;
+                    // MD3Music fork（无缝衔接·跳过首尾静音）：在 AutoMix EQ 后、
+                    // 交给声卡前拿最终 PCM 判静音；关闭时零拷贝旁路。
+                    EdgeSilenceAudioProcessor edgeSilence = new EdgeSilenceAudioProcessor();
+                    edgeSilenceProcessors.add(edgeSilence);
+                    edgeSilence.setEnabled(pendingEdgeSilenceSkipEnabled);
+                    edgeSilence.setTransitionSkipListener(
+                            AudioPlayer.this::onEdgeSilenceSkipped);
                     AudioSink defaultSink = new DefaultAudioSink.Builder(ctx)
                             .setEnableFloatOutput(enableFloatOutput)
                             .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
@@ -1375,9 +1401,11 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
                                             // 未启用时逐字节透传，不影响 USB 独占的 bit-perfect。
                                             new StemSeparateProcessor(),
                                             new ViperMasterProcessor(),
-                                            // MD3Music fork（AutoMix EQ）：过渡 EQ 放链尾，
-                                            // 作用于前述链路之后的最终 16bit PCM。
-                                            automixEq))
+                                            // MD3Music fork（AutoMix EQ）：作用于前述
+                                            // 处理链之后的 16bit PCM。
+                                            automixEq,
+                                            // MD3Music fork（无缝衔接）：只剪每首歌首尾静音。
+                                            edgeSilence))
                             // MD3Music fork: 硬件解码播放（offload）能力收窄 + 实际状态回报。
                             // provider 只用「设备能力探测快照 + 机型黑名单」收窄，不随开关变化
                             // （否则改开关后要等一次渲染器 enable 才生效，表现为开关没反应）；
@@ -1399,7 +1427,11 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
                             UsbAudioSinkController.wrapUsbOnly(defaultSink, ctx));
                     normSink.setNormalizationGainDb(pendingNormalizationGainDb, 0);
                     normalizationSink = normSink;
-                    return new DirectPcmSink(normSink);
+                    DirectPcmSink directPcmSink = new DirectPcmSink(normSink);
+                    // ExoPlayer 的 gapless 换曲不 flush sink，只通知 handleDiscontinuity。
+                    // 把该时机交给静音处理器，才能在上一首末尾完成收尾而不剪曲中停顿。
+                    directPcmSink.setOnDiscontinuity(edgeSilence::onTrackBoundary);
+                    return directPcmSink;
                 }
 
                 /** 供扩展渲染器（libflac，P0-5）复用同一 USB 拦截 sink 构建逻辑。 */
@@ -2560,6 +2592,13 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
         return p.latestExternalMetadataGeneration;
     }
 
+    /// MD3Music fork v71：领取进程级单调会话代次。
+    /// AudioPlaybackService 每次真换歌只调用一次（同歌刷新不得推进，否则会误杀自己的封面线程）；
+    /// 代次不随 Service 实例重建回退，保证新请求永远 >= 播放器侧水位。
+    public static long nextSessionMetadataGeneration() {
+        return SessionMetadataGeneration.next();
+    }
+
     /// MD3Music fork v68（切歌元数据时序取证）：统一格式打一行，使一次 logcat 就能
     /// 判定「混合态回闪」（stage=prewrite 但 hasArt=1 / album 非空）与「旧快照回闪」
     /// （stage=transition 出现旧 title）究竟是哪一条。限次：与 stop/disableRenderer
@@ -2587,13 +2626,24 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
     /// volatile 只保证可见性；这里不是精确计数，只做「限次」用途。
     private static volatile int sessionStageLogCount;
 
+    /// MD3Music fork v71：代次被拒日志限次（原先静默 return，现场只能靠「缺了一段日志」反推）。
+    private static volatile int sessionGenDropLogCount;
+
     private static boolean equalsOrBothNull(String a, String b) {
         return a == null ? b == null : a.equals(b);
     }
 
     private synchronized boolean registerExternalMetadataGeneration(long generation) {
+        if (!SessionMetadataGeneration.isAcceptedByWatermark(
+                generation, latestExternalMetadataGeneration)) {
+            if (sessionGenDropLogCount < 40) {
+                sessionGenDropLogCount++;
+                Log.w("AudioFocusFork", "SessionMeta dropped reason=stale-gen gen=" + generation
+                        + " latest=" + latestExternalMetadataGeneration);
+            }
+            return false;
+        }
         if (generation <= 0) return true;
-        if (generation < latestExternalMetadataGeneration) return false;
         latestExternalMetadataGeneration = generation;
         return true;
     }
@@ -3835,6 +3885,29 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
     }
 
     /**
+     * MD3Music fork（无缝衔接·跳过首尾静音）：开关每个播放器自己的 PCM 截边处理器。
+     * sink 尚未创建时先记 pending，buildAudioSink 时补发。
+     */
+    public void setEdgeSilenceSkip(final boolean enabled) {
+        pendingEdgeSilenceSkipEnabled = enabled;
+        for (EdgeSilenceAudioProcessor processor : edgeSilenceProcessors) {
+            processor.setEnabled(enabled);
+        }
+    }
+
+    /** Gapless edge trimming reports on the audio thread; deliver on the platform thread. */
+    private void onEdgeSilenceSkipped(long skippedFrames, int sampleRate) {
+        if (skippedFrames <= 0 || sampleRate <= 0) return;
+        final long skippedMs = Math.round(skippedFrames * 1000.0 / sampleRate);
+        if (skippedMs <= 0) return;
+        handler.post(() -> {
+            Map<String, Object> event = new HashMap<>();
+            event.put("skippedMs", skippedMs);
+            gaplessEventChannel.success(event);
+        });
+    }
+
+    /**
      * 读取当前曲目的「源格式」（TrackGroup 中媒体轨道本身的 Format），用于歌曲信息页。
      * 与解码输出格式（AudioSink.configure 的 inputFormat）不同：源格式保留歌曲原始位深
      * （如 FLAC 24bit → bitsPerSample=24），而解码输出可能被降为 16bit。
@@ -3975,6 +4048,7 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
         // 归属，避免残留指向已销毁实例。
         FocusRegistry.clearOwner(this);
         focusEventChannel.endOfStream();
+        gaplessEventChannel.endOfStream();
         // MD3Music fork: 释放 MediaSession（与 player 关联）
         if (mediaSession != null) {
             mediaSession.release();

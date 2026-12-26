@@ -144,9 +144,13 @@ Rect _slotRect(WidgetTester tester, DiscoverSection s) =>
     tester.getRect(find.byKey(ValueKey('discover-slot-${s.name}')));
 
 Future<void> _enterEditing(WidgetTester tester) async {
-  await tester.ensureVisible(find.byKey(const ValueKey('discover-edit')));
+  final editButton = find.byKey(const ValueKey('discover-edit'));
+  // 页尾按钮在懒加载 sliver 末尾，可能尚未构建；先滚到出现再 ensureVisible。
+  await tester.scrollUntilVisible(editButton, 300,
+      scrollable: find.byType(Scrollable).first);
+  await tester.ensureVisible(editButton);
   await tester.pumpAndSettle();
-  await tester.tap(find.byKey(const ValueKey('discover-edit')));
+  await tester.tap(editButton);
   await tester.pumpAndSettle();
 }
 
@@ -378,6 +382,10 @@ void main() {
   });
 
   testWidgets('管理面板选择外形：横向选择条只影响该模块并持久化；编辑块/浮起卡/占位同形', (tester) async {
+    // 新碟上架默认隐藏；本用例测它的非整行外形，先恢复显示再进入编辑态。
+    await DiscoverSectionConfig.platformDefaults()
+        .restore(DiscoverSection.newAlbums)
+        .save();
     final h = _Harness(tester, _FakeKugou());
     await h.pump(width: 420, height: 2400);
     await _enterEditing(tester);
@@ -653,7 +661,7 @@ void main() {
     final loaded = await DiscoverSectionConfig.load();
     expect(loaded.sizeOf(DiscoverSection.newSongs), DiscoverSectionSize.large);
     // 只改被调的模块；其它模块档位、外形保持。
-    expect(loaded.sizeOf(DiscoverSection.homeDiscover), DiscoverSectionSize.wide);
+    expect(loaded.sizeOf(DiscoverSection.homeDiscover), DiscoverSectionSize.full);
     // 四个主区块配置默认外形回落圆角（见 DiscoverSectionConfig.platformDefaults）。
     expect(loaded.shapeOf(DiscoverSection.homeDiscover), DiscoverCardShape.rounded);
     expect(loaded.shapeOf(DiscoverSection.newSongs), DiscoverCardShape.rounded);

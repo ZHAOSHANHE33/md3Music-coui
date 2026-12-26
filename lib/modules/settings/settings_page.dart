@@ -97,6 +97,7 @@ import '../../core/services/depth_cover_feature.dart';
 import '../../utils/landscape_immersive.dart';
 import '../../widgets/player_top_bar_actions.dart';
 import '../../widgets/player_top_bar_tab_dots.dart';
+import '../../widgets/apple_lyrics/layout/lyric_aux_animation.dart';
 import '../../widgets/apple_lyrics/layout/lyric_aux_scope.dart';
 import '../../widgets/apple_lyrics/layout/lyric_preferences.dart';
 import '../../widgets/apple_lyrics/utils/lyric_credit_filter.dart';
@@ -115,6 +116,7 @@ import '../../providers/car_mode_provider.dart';
 import '../sound/sounds_page.dart';
 import 'equalizer_settings_page.dart';
 import 'desktop_lyric_settings_panel.dart';
+import 'appearance_tier_selector.dart';
 import 'settings_group_heading.dart';
 import 'settings_section.dart';
 import 'settings_slider_row.dart';
@@ -202,6 +204,37 @@ bool carWithEntryAllowed(
 }) {
   if (carWithSupported) return true;
   return !kCarWithOnlySearchLabels.contains(entry.label);
+}
+
+/// 播放过渡目录及其页内条目在搜索索引中的平台可见性。
+/// 与 [carWithEntryAllowed] 同理，平台位由调用方注入便于双向断言。
+bool playbackTransitionEntryAllowed(
+  ({String label, String category, String subpage, String aliases}) entry, {
+  required bool transitionSupported,
+}) {
+  if (transitionSupported) return true;
+  return entry.subpage != '播放过渡';
+}
+
+/// Windows 便携版不生效、设置页已整体隐藏的搜索条目 label（含音频焦点组与
+/// 原先仅置灰占位的项；「失去音频焦点时」未被生成器索引故不在其中）。
+const Set<String> kWindowsHiddenDeadSearchLabels = {
+  '允许与其他应用同时播放音频',
+  '蓝牙歌词',
+  '压缩封面图',
+  '锁屏歌词（实验性）',
+  '32bit 播放支持',
+  '播放时保持屏幕常亮',
+  '播放 MV 时自动画中画',
+};
+
+/// 一条索引在 Windows 上是否对应已隐藏的「死开关」。纯函数便于单测双向断言。
+bool windowsHiddenDeadEntryAllowed(
+  ({String label, String category, String subpage, String aliases}) entry, {
+  required bool isWindows,
+}) {
+  if (!isWindows) return true;
+  return !kWindowsHiddenDeadSearchLabels.contains(entry.label);
 }
 
 class SettingsPage extends StatefulWidget {
@@ -303,6 +336,8 @@ class _SettingsPageState extends State<SettingsPage>
   bool _lyricAutoSpaceAm = true;
   // 副行（翻译 / 罗马音）显示范围：AM 与 MD3 两张播放页共用同一份偏好
   LyricAuxScope _lyricAuxScope = LyricAuxScope.currentLine;
+  // 翻译副行出入场动画：默认保留原有的日历翻转
+  LyricAuxAnim _lyricAuxAnim = LyricAuxAnim.flip;
   // 屏蔽歌词作者信息（参考 EchoMusic 歌词过滤）：开启后播放页/桌面歌词等
   // 显示面剔除在线歌词头部的「作者 - 歌名」首行、作词/作曲等制作名单与
   // 版权声明行，只显示纯歌词。
@@ -449,6 +484,7 @@ class _SettingsPageState extends State<SettingsPage>
   // 交叉淡化（自动切歌时上一首渐出与下一首渐入叠加）
   bool _crossfadeEnabled = false;
   int _crossfadeSeconds = SettingsRepository.kCrossfadeDefaultSeconds;
+  bool _gaplessEnabled = false;
   // 自动混音（AutoMix）：交叉淡化开启时按节拍对齐过渡点，由 Task 12 的播放器侧实现消费
   bool _automixEnabled = false;
 
@@ -1077,6 +1113,7 @@ class _SettingsPageState extends State<SettingsPage>
     final accompanySource = await _settingsRepository.getAccompanySource();
     final crossfadeEnabled = await _settingsRepository.getCrossfadeEnabled();
     final crossfadeSeconds = await _settingsRepository.getCrossfadeSeconds();
+    final gaplessEnabled = await _settingsRepository.getGaplessEnabled();
     final automixEnabled = await _settingsRepository.getAutomixEnabled();
     final skipLiveEnabled = await _settingsRepository.getSkipLiveEnabled();
     final volumeNormalizationEnabled = await _settingsRepository
@@ -1277,6 +1314,7 @@ class _SettingsPageState extends State<SettingsPage>
       _showRuby = LyricPreferences.instance.showRuby;
       _lyricCreditPattern = LyricPreferences.instance.creditPattern;
       _lyricAuxScope = LyricPreferences.instance.auxScope;
+      _lyricAuxAnim = LyricPreferences.instance.auxAnim;
       _bluetoothLyricEnabled = bluetoothLyricEnabled;
       _bluetoothLyricCompressArt = bluetoothLyricCompressArt;
       _depthCoverEnabled = depthCoverEnabled;
@@ -1293,6 +1331,7 @@ class _SettingsPageState extends State<SettingsPage>
       _accompanySource = accompanySource;
       _crossfadeEnabled = crossfadeEnabled;
       _crossfadeSeconds = crossfadeSeconds;
+      _gaplessEnabled = gaplessEnabled;
       _automixEnabled = automixEnabled;
       _skipLiveEnabled = skipLiveEnabled;
       _volumeNormalizationEnabled = volumeNormalizationEnabled;
@@ -2680,6 +2719,9 @@ class _SettingsPageState extends State<SettingsPage>
   }
 
   /// 分类条目（一级 → 二级）
+  ///
+  /// 一级总览只保留「图标 + 标题」单行：分类说明不再作为副标题展示；
+  /// 行高与字号比二级入口更宽松，避免纯单行列表显得拥挤。
   Widget _buildCategoryEntry(
     SettingsCategory category,
     ColorScheme colorScheme,
@@ -2829,6 +2871,16 @@ class _SettingsPageState extends State<SettingsPage>
       return false;
     }
     if (!carWithEntryAllowed(e, carWithSupported: _carWithUiSupported)) {
+      return false;
+    }
+    // 播放过渡页内全部开关（含目录自身）均非 Android 不可见，按 subpage 整页过滤
+    if (!playbackTransitionEntryAllowed(
+      e,
+      transitionSupported: supportsPlaybackTransition,
+    )) {
+      return false;
+    }
+    if (!windowsHiddenDeadEntryAllowed(e, isWindows: Platform.isWindows)) {
       return false;
     }
     if (Platform.isWindows && e.label == '歌词推送') return false;
@@ -3443,6 +3495,49 @@ class _SettingsPageState extends State<SettingsPage>
             ],
           ),
         ),
+        // 翻译副行出入场动画二选一：保留原有日历翻转，或改用与逐字罗马音
+        // 同节奏的渐显 / 槽位展开（无 3D 透视）。与副行显示范围同属「显示
+        // 哪些附加文字 / 怎样过渡」，故放在歌词内容页。
+        // search: 副行 翻译 动画 翻转 日历 罗马音 音译 渐显 展开 出入场 过渡
+        ListTile(
+          title: const Text('翻译副行动画'),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TvDropdownMenu<LyricAuxAnim>(
+                items: [
+                  for (final anim in LyricAuxAnim.values)
+                    M3EDropdownItem(
+                      label: auxAnimLabel(anim),
+                      value: anim,
+                      selected: _lyricAuxAnim == anim,
+                    ),
+                ],
+                singleSelect: true,
+                showChipAnimation: false,
+                fieldStyle: M3EDropdownFieldStyle(
+                  hintText: '选择翻译副行动画',
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.sm,
+                  ),
+                  selectedTextStyle: Theme.of(context).textTheme.bodyMedium,
+                ),
+                onSelectionChanged: (selected) {
+                  // 单选下再次点击已选中项会被取消选中：强制重建恢复原值
+                  if (selected.isEmpty) {
+                    setState(() {});
+                    return;
+                  }
+                  final anim = selected.first.value;
+                  if (anim == _lyricAuxAnim) return;
+                  _selectAuxAnim(anim);
+                },
+              ),
+            ],
+          ),
+        ),
         // 注音（Ruby / 振假名）总开关。日语歌词的汉字上方会挂一行小字读音，
         // 它是**正文上方**的一条独立带子（副行翻译/罗马音在正文下方），
         // 因此不能并进「副行显示范围」。此前没有入口能关掉它，只能靠歌词源
@@ -3505,6 +3600,14 @@ class _SettingsPageState extends State<SettingsPage>
     AppHaptics.lightImpact(HapticCategory.control);
     setState(() => _lyricAuxScope = scope);
     LyricPreferences.instance.setAuxScope(scope);
+  }
+
+  /// 选中翻译副行动画：写偏好并轻反馈（值未变则不动）。
+  void _selectAuxAnim(LyricAuxAnim anim) {
+    if (_lyricAuxAnim == anim) return;
+    AppHaptics.lightImpact(HapticCategory.control);
+    setState(() => _lyricAuxAnim = anim);
+    LyricPreferences.instance.setAuxAnim(anim);
   }
 
   /// 写入 AM 歌词水平位置。对唱开启时下拉已禁用，这里只保留同值守卫。
@@ -4224,6 +4327,8 @@ class _SettingsPageState extends State<SettingsPage>
         // 液态玻璃外观：Android 手机版与 Windows 桌面版显示（TV 不出现）。
         // search: 液态玻璃 玻璃 UI 液态 玻璃 悬浮底栏 悬浮播放器 liquid glass prism
         if (kLiquidGlassSupported) ...[
+          _buildGroupLabel('界面质感', colorScheme),
+          AppearanceTierSelector(repository: _settingsRepository),
           _buildGroupLabel('玻璃效果', colorScheme),
           ValueListenableBuilder<bool>(
             valueListenable: kLiquidGlassEnabled,
@@ -6130,6 +6235,17 @@ class _SettingsPageState extends State<SettingsPage>
                 }
               : null,
         ),
+        // 歌词双击跳转（默认关闭，开启后需双击歌词才能跳转位置）。
+        // 从「封面与动态」移入：属于歌词显示交互而非封面。
+        // search: 双击 跳转
+        AppSwitchTile(
+          title: const Text('歌词双击跳转'),
+          value: _lyricDoubleTapToJump,
+          onChanged: (v) {
+            setState(() => _lyricDoubleTapToJump = v);
+            context.read<ThemeProvider>().setLyricDoubleTapToJump(v);
+          },
+        ),
         // 歌词整体水平位置（仅 AM 播放页）。与「男女对唱歌词优化」互斥：
         // 对唱开启时逐行对齐接管，下拉灰显禁用但保留已选值；关闭后恢复可用。
         // M3E 字段式下拉：初始选中值由 M3EDropdownItem.selected 表达，
@@ -7404,6 +7520,105 @@ class _SettingsPageState extends State<SettingsPage>
             },
           ),
         ],
+        _buildGroupLabel('内容过滤', colorScheme),
+        // 过滤 Live/现场版本
+        // search: 过滤 Live 现场版本 跳过 Live
+        AppSwitchTile(
+          title: const Text('过滤 Live/现场版本'),
+          subtitle: const Text('连播与列表起播时跳过'),
+          value: _skipLiveEnabled,
+          onChanged: (value) {
+            setState(() {
+              _skipLiveEnabled = value;
+            });
+            _settingsRepository.setSkipLiveEnabled(value);
+            context.read<PlayerProvider>().refreshLiveFilterSettings();
+          },
+        ),
+        _buildGroupLabel('异常回退', colorScheme),
+        // search: MV mv 兜底 音轨 视频音轨 播放失败 解码失败 无法播放
+        AppSwitchTile(
+          title: const Text('音频播放失败时尝试 MV 音频'),
+          subtitle: const Text('音频失败时尝试 MV 音轨，版本可能不同'),
+          value: _mvAudioFallbackEnabled,
+          onChanged: (value) {
+            setState(() => _mvAudioFallbackEnabled = value);
+            context.read<PlayerProvider>().setMvAudioFallbackEnabled(value);
+          },
+        ),
+        // 音频焦点下发与事件回调均仅 Android 实现，非 Android 整组隐藏
+        if (supportsAudioFocus) ...[
+          _buildGroupLabel('音频焦点', colorScheme),
+          // 「失去音频焦点时」是下面这个开关的从属策略：忽略焦点关闭时才有意义
+          // search: 音频焦点 忽略焦点 同时播放 共存 不被打断 焦点
+          AppSwitchTile(
+            title: const Text('允许与其他应用同时播放音频'),
+            value: _ignoreAudioFocus,
+            onChanged: (value) {
+              setState(() {
+                _ignoreAudioFocus = value;
+              });
+              context.read<PlayerProvider>().setIgnoreAudioFocus(value);
+            },
+          ),
+          _buildPlaybackChoiceBlock(
+            label: '失去音频焦点时',
+            description: _audioFocusModeDescription(_audioFocusInterruptionMode),
+            // 与「默认音质」同款 M3E 按钮组；横排 + xs 尺寸 + 紧凑密度，文字过长省略
+            control: M3EToggleButtonGroup(
+              actions: const [
+                M3EToggleButtonGroupAction(
+                  label: Text(
+                    '保持播放',
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                    softWrap: false,
+                  ),
+                ),
+                M3EToggleButtonGroupAction(
+                  label: Text(
+                    '暂停后恢复',
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                    softWrap: false,
+                  ),
+                ),
+                M3EToggleButtonGroupAction(
+                  label: Text(
+                    '降音量恢复',
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                    softWrap: false,
+                  ),
+                ),
+              ],
+              direction: Axis.horizontal,
+              size: M3EButtonSize.xs,
+              density: M3EButtonGroupDensity.compact,
+              selectedIndex: AudioFocusInterruptionMode.values.indexOf(
+                _audioFocusInterruptionMode,
+              ),
+              onSelectedIndexChanged: (index) {
+                if (index == null) return;
+                _onAudioFocusModeChanged(
+                  AudioFocusInterruptionMode.values[index],
+                );
+              },
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// 「播放过渡」三级子页：暂停淡入淡出、歌曲淡入淡出与自动混音。
+  Widget _buildPlaybackTransitionSubpage(ColorScheme colorScheme) {
+    // 兜底直达路由/历史恢复：平台不支持时也不渲染这组死开关
+    if (!supportsPlaybackTransition) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Gap(AppSpacing.sm),
         // search: 淡入淡出 渐变 音量
         AppSwitchTile(
           title: const Text('暂停淡入淡出'),
@@ -7427,6 +7642,21 @@ class _SettingsPageState extends State<SettingsPage>
             _settingsRepository.setCrossfadeEnabled(value);
             // PlayerProvider 把设置缓存在字段里（判定在 ~200ms 的高频路径上），
             // 改完必须通知它重新读取，否则本次运行内不生效
+            context.read<PlayerProvider>().refreshCrossfadeSettings();
+          },
+        ),
+        // search: 无缝衔接 无缝播放 歌曲过渡 gapless 直接续播 跳过静音
+        AppSwitchTile(
+          title: const Text('无缝衔接'),
+          subtitle: const Text('跳过首尾静音，直接衔接下一首；开启后会关闭歌曲淡出淡入'),
+          value: _gaplessEnabled,
+          onChanged: (value) {
+            setState(() {
+              _gaplessEnabled = value;
+              if (value) _crossfadeEnabled = false;
+            });
+            _settingsRepository.setGaplessEnabled(value);
+            if (value) _settingsRepository.setCrossfadeEnabled(false);
             context.read<PlayerProvider>().refreshCrossfadeSettings();
           },
         ),
@@ -7758,6 +7988,71 @@ class _SettingsPageState extends State<SettingsPage>
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: colorScheme.onSurfaceVariant,
                 ),
+          ),
+        ),
+        _buildGroupLabel('后台行为', colorScheme),
+        // 划掉后台自动退出：仅 Android 手机（非 TV）显示，默认关闭。
+        // 开启时所有手机从最近任务划掉 = 停止播放并退出进程（由原生
+        // stopWithTask 任务移除监听与 onTaskRemoved 双路径执行，不依赖 ROM
+        // 的杀进程时机）；播放中由原生闸门兜底，不会被杀进程。关闭后走现状逻辑（划掉不停播）。
+        // search: 划掉 后台 清后台 上滑 退出 进程 三星 小米 OneUI MIUI 原生 停止播放 关闭应用
+        if (!kTvBuild && Platform.isAndroid)
+          AppSwitchTile(
+            title: const Text('划掉后台自动退出'),
+            subtitle: const Text('开启时硬件解码自动让路'),
+            value: _swipeExitOnTaskRemoved,
+            onChanged: (value) async {
+              setState(() => _swipeExitOnTaskRemoved = value);
+              await _settingsRepository.setSwipeExitOnTaskRemoved(value);
+              await AudioOffloadService.instance.setSwipeExitEnabled(value);
+            },
+          ),
+        // search: 暂停 保活 后台 耗电 省电 停止通知 恢复播放
+        // 下拉框不能放 trailing：TvDropdownMenu 是字段式控件，会给自身撑出
+        // 接近整行的宽度，把 ListTile 的 title 挤到只剩一两字宽（真机表现为
+        // 标题逐字竖排、压住说明与下拉框）。与「轮播间隔」同款做法——控件下沉
+        // 到 subtitle，标题与说明保持整行宽度。
+        ListTile(
+          title: const Text('暂停后自动停止保活'),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('暂停到所选时长后移除保活通知'),
+              const Gap(AppSpacing.sm),
+              TvDropdownMenu<int>(
+                items: [
+                  for (final minutes in const [0, 5, 10, 15])
+                    M3EDropdownItem(
+                      label: minutes == 0 ? '关闭' : '$minutes 分钟',
+                      value: minutes,
+                      selected: _idleKeepaliveStopMinutes == minutes,
+                    ),
+                ],
+                singleSelect: true,
+                showChipAnimation: false,
+                fieldStyle: M3EDropdownFieldStyle(
+                  hintText: '选择暂停时长',
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.sm,
+                  ),
+                  selectedTextStyle: Theme.of(context).textTheme.bodyMedium,
+                ),
+                onSelectionChanged: (selected) async {
+                  if (selected.isEmpty) return;
+                  final minutes = selected.first.value;
+                  final playerProvider = context.read<PlayerProvider>();
+                  setState(() => _idleKeepaliveStopMinutes = minutes);
+                  await _settingsRepository.setIdleKeepaliveStopMinutes(
+                    minutes,
+                  );
+                  if (mounted) {
+                    playerProvider.refreshIdleKeepaliveStopTimer();
+                  }
+                },
+              ),
+            ],
           ),
         ),
       ],
@@ -8197,6 +8492,29 @@ class _SettingsPageState extends State<SettingsPage>
             _settingsRepository.setSortCollectedByLatestClick(value);
           },
         ),
+        // 歌单歌曲字母索引条：标题排序时右侧出现拖动条，拖哪滚到哪。
+        // 从「导航与窗口布局」移入：属于列表交互而非窗口布局。
+        // search: 字母索引 A-Z 滚动条 歌单排序 歌曲名称 字母条 拖动索引 az index bar
+        AppSwitchTile(
+          title: const Text('字母索引条'),
+          subtitle: const Text('标题排序时的右侧拖动条'),
+          value: _playlistAlphabetIndexBar,
+          onChanged: (value) async {
+            setState(() => _playlistAlphabetIndexBar = value);
+            await _settingsRepository.setPlaylistAlphabetIndexBarEnabled(value);
+          },
+        ),
+      ],
+    );
+  }
+
+  /// 主页管理 section：Tab 显示/隐藏与排序 + 封面流歌单源。
+  Widget _buildTabManagementSection(ColorScheme colorScheme) {
+    // search-item: 主页 Tab 管理 | tab 标签页 主页
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _TabManagementPanel(),
         const Gap(AppSpacing.sm),
         _buildGroupLabel('封面流', colorScheme),
         // search-item: 封面流歌单源 | 封面流 数据源 歌单源 每日推荐 私人FM 红心 探索 小众 刷歌推荐 source
@@ -10183,6 +10501,7 @@ class _LyricTimeOffsetTileState extends State<_LyricTimeOffsetTile> {
 /// 侧边栏宽度增量：0 = 当前平台默认宽度；Android ±50dp，桌面 ±100dp。
 ///
 /// 拖动时只重建本行，抬手再写 Provider，避免整页重建导致手势中断。
+/// 滑块不传 divisions（无节点连续拖动），松手时四舍五入到整数 dp 落盘。
 class _RailWidthAdjustmentTile extends StatefulWidget {
   const _RailWidthAdjustmentTile({required this.initialValue});
 

@@ -36,6 +36,7 @@ import '../../providers/theme_provider.dart';
 import '../../widgets/smart_artwork_image.dart';
 import 'full_player_route.dart';
 import 'bottom_bar_morph_overlay.dart';
+import 'cover_morph_prewarm.dart';
 import 'mini_player.dart';
 import 'player_cover_morph.dart';
 import 'player_morph_scene.dart';
@@ -2109,6 +2110,8 @@ class _SecondaryMiniPlayerState extends State<SecondaryMiniPlayer>
 
   void _onPullDown(PointerDownEvent e) {
     if (_pullPointer != null) return; // 已在跟踪其他手指
+    // 手指刚落到悬浮胶囊：立刻催一次封面纹理预热（与常驻条同一入口）。
+    CoverMorphPrewarmController.instance.nudge();
     // 用户重新按住 = 接管上一次回弹
     _pullRelease.stop();
     _pullPointer = e.pointer;
