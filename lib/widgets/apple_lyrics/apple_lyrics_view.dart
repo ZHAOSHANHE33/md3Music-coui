@@ -5416,6 +5416,43 @@ class _AppleLyricsViewState extends State<AppleLyricsView>
     }
   }
 
+  /// 构建选择模式完整副行预留行槽，返回为保持 [anchorIndex] 行顶屏幕位置不变
+  /// 所需的 posY 补偿量（调用方在抑制跟随后执行 shiftPosition）。
+  double _buildSelectionSlots(int anchorIndex) {
+    final prefs = LyricPreferences.instance;
+    final bool showAux = prefs.showTranslation;
+    final useRoma = prefs.displayMode == LyricDisplayMode.roma;
+    final int n = _lineTops.length;
+    final oldAnchorTop = anchorIndex >= 0 && anchorIndex < n
+        ? _lineTops[anchorIndex] +
+            _interludeOffsetBefore(anchorIndex) +
+            _transDeltaBefore(anchorIndex)
+        : 0.0;
+
+    final tops = List<double>.filled(n, 0);
+    final heights = List<double>.filled(n, 0);
+    double auxPrefix = 0;
+    for (int i = 0; i < n; i++) {
+      final useAuxH = useRoma
+          ? math.max(_auxSubHeightOf(i), _pronSubHeightOf(i))
+          : _auxSubHeightOf(i);
+      final line = _cleanedLines[i];
+      final String? auxText = useRoma ? line.roma : line.translation;
+      final bool hasAux = showAux &&
+          auxText != null &&
+          auxText.trim().isNotEmpty &&
+          useAuxH > 0;
+      final double extra = hasAux ? useAuxH : 0;
+      tops[i] = _lineTops[i] + _interludeOffsetBefore(i) + auxPrefix;
+      heights[i] = (i < _lineHeights.length ? _lineHeights[i] : 0) + extra;
+      auxPrefix += extra;
+    }
+    _selectionSlotTops = tops;
+    _selectionSlotHeights = heights;
+    if (anchorIndex < 0 || anchorIndex >= n) return 0;
+    return oldAnchorTop - tops[anchorIndex];
+  }
+
   // ============== 构建 ==============
 
   @override

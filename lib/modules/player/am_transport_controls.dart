@@ -83,28 +83,6 @@ class _AMTransportControlsState extends State<AMTransportControls> {
   /// 非 TV 构建恒 null：不创建、不登记，`IconButton` 自建节点，触屏路径零变化。
   FocusNode? _tvPlayFocus;
 
-  @override
-  void initState() {
-    super.initState();
-    _prevCtrl = AnimationController(
-      vsync: this,
-      duration: widget.skipMorphDuration,
-    );
-    _nextCtrl = AnimationController(
-      vsync: this,
-      duration: widget.skipMorphDuration,
-    );
-  }
-
-  @override
-  void didUpdateWidget(AMTransportControls oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.skipMorphDuration != widget.skipMorphDuration) {
-      _prevCtrl.duration = widget.skipMorphDuration;
-      _nextCtrl.duration = widget.skipMorphDuration;
-    }
-  }
-
   /// tv: 取播放键节点并登记到移交桥（登记幂等）。
   FocusNode? get _tvPlayFocusNode {
     if (!kTvBuild) return null;
@@ -113,20 +91,6 @@ class _AMTransportControlsState extends State<AMTransportControls> {
     );
     TvPlayerPlayFocusBridge.instance.register(node);
     return node;
-  }
-
-  /// 上一首 / 下一首按压：触发一次切歌形变后立即执行业务回调。
-  ///
-  /// 回调为空（禁用态）时不播动画；系统开启「移除动画」时只保留按钮功能，
-  /// 不播放纯装饰性的按压形变。
-  void _handleSkip(AnimationController controller, VoidCallback? callback) {
-    if (callback == null) return;
-    final bool disableAnimations =
-        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
-    if (!disableAnimations) {
-      controller.forward(from: 0);
-    }
-    callback();
   }
 
   @override

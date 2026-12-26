@@ -4720,7 +4720,7 @@ class _FullPlayerState extends State<FullPlayer>
         onLongSelect: onLongPress,
       );
     }
-    return InkWell(
+    final inkWell = InkWell(
       onTap: onTap,
       onLongPress: onLongPress,
       customBorder: const CircleBorder(),

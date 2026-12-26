@@ -8508,6 +8508,40 @@ class _SettingsPageState extends State<SettingsPage>
     );
   }
 
+
+  /// 设置子页内的带标题选项块（如「失去音频焦点时」「播放历史上传通道」）。
+  ///
+  /// 统一内边距与「标题 → 控件 → 说明」的间距，避免各块各写一套。
+  Widget _buildPlaybackChoiceBlock({
+    required String label,
+    required Widget control,
+    required String description,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.md,
+        AppSpacing.lg,
+        AppSpacing.sm,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SettingsSubGroupLabel(label),
+          const Gap(AppSpacing.sm),
+          control,
+          const Gap(AppSpacing.sm),
+          Text(
+            description,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   /// 主页管理 section：Tab 显示/隐藏与排序 + 封面流歌单源。
   Widget _buildTabManagementSection(ColorScheme colorScheme) {
     // search-item: 主页 Tab 管理 | tab 标签页 主页
@@ -8563,12 +8597,6 @@ class _SettingsPageState extends State<SettingsPage>
         ),
       ],
     );
-  }
-
-  /// 主页管理 section：Tab 显示/隐藏开关 + 拖拽排序（直接内嵌，免二次点击）
-  Widget _buildTabManagementSection(ColorScheme colorScheme) {
-    // search-item: 主页 Tab 管理 | tab 标签页 主页
-    return const _TabManagementPanel();
   }
 
   /// 桌面快捷方式 section：Android 长按应用图标快捷入口的显示/隐藏、排序（直接内嵌，免二次点击）
