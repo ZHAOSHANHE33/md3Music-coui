@@ -127,7 +127,6 @@ import 'settings_navigation.dart';
 import 'settings_two_pane.dart';
 import 'windows_settings_runtime.dart';
 import '../../core/layout/adaptive_navigator.dart' show DetailEmptyState;
-import 'glass_sink_right_tab_tile.dart';
 import 'home_tab_manager.dart';
 import 'mcp_agent_section.dart';
 import 'settings_search_index.g.dart';
@@ -207,16 +206,6 @@ bool carWithEntryAllowed(
   return !kCarWithOnlySearchLabels.contains(entry.label);
 }
 
-/// 「投屏断连自动暂停」开关仅在 Android 非 TV 生效（与原生通道及 `app.dart` 启动门一致），
-/// 桌面 / TV 搜索时必须过滤掉。平台位由调用方注入，便于单测双向断言。
-bool carProjectionPauseEntryAllowed(
-  ({String label, String category, String subpage, String aliases}) entry, {
-  required bool projectionPauseSupported,
-}) {
-  if (projectionPauseSupported) return true;
-  return entry.label != '投屏断连自动暂停';
-}
-
 /// 播放过渡目录及其页内条目在搜索索引中的平台可见性。
 /// 与 [carWithEntryAllowed] 同理，平台位由调用方注入便于双向断言。
 bool playbackTransitionEntryAllowed(
@@ -246,112 +235,6 @@ bool windowsHiddenDeadEntryAllowed(
 }) {
   if (!isWindows) return true;
   return !kWindowsHiddenDeadSearchLabels.contains(entry.label);
-}
-
-/// 桌面图标选择底部弹窗内容：内容不高时按实际高度自适应完整展示，
-/// 超出可用高度时选项区内部滚动，避免后加的变体被半屏限制截断。
-class AppIconPickerSheet extends StatelessWidget {
-  const AppIconPickerSheet({
-    super.key,
-    required this.selectedMode,
-    required this.onSelect,
-  });
-
-  final String selectedMode;
-  final ValueChanged<String> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              AppSpacing.sm,
-              AppSpacing.lg,
-              AppSpacing.sm,
-            ),
-            child: Text(
-              '选择桌面图标（切换后桌面图标立即生效，不打断播放）',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-            ),
-          ),
-          Flexible(
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final variant in AppIconService.variants)
-                    _buildOption(context, variant),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildOption(BuildContext context, AppIconVariant variant) {
-    final cs = Theme.of(context).colorScheme;
-    final selected = selectedMode == variant.mode;
-    return ListTile(
-      leading: _preview(variant, 40),
-      title: Text(variant.label),
-      subtitle: Text('GitHub@${variant.source}'),
-      trailing: Icon(
-        selected ? Icons.check_circle : Icons.radio_button_unchecked,
-        color: selected ? cs.primary : cs.outline,
-      ),
-      onTap: selected
-          ? null
-          : () {
-              onSelect(variant.mode);
-              Navigator.of(context).pop();
-            },
-    );
-  }
-
-  /// 图标缩略预览：红底投稿用原分层素材，其余使用对应预览图。
-  Widget _preview(AppIconVariant variant, double size) {
-    if (variant.mode == 'minimal_red_note') {
-      // 投稿素材是自适应图标三件套：background 满版铺开，圆角由系统遮罩裁。
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(size * 0.22),
-        child: SizedBox(
-          width: size,
-          height: size,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Image.asset(
-                'assets/icon-contributions/minimal-red-note-background.png',
-                fit: BoxFit.cover,
-              ),
-              Image.asset(
-                'assets/icon-contributions/minimal-red-note-foreground.png',
-                fit: BoxFit.contain,
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(size * 0.22),
-      child: Image.asset(
-        variant.previewAsset,
-        width: size,
-        height: size,
-        fit: BoxFit.cover,
-      ),
-    );
-  }
 }
 
 class SettingsPage extends StatefulWidget {
@@ -1562,8 +1445,6 @@ class _SettingsPageState extends State<SettingsPage>
   void _showAppIconPicker(BuildContext context) {
     showModalBottomSheet<void>(
       context: context,
-      // 变体增加后半屏默认上限会截断选项；放开全屏高度，矮屏下内部列表滚动。
-      isScrollControlled: true,
       showDragHandle: true,
       // 选项已有 6 个：默认 9/16 屏高在手机上会把最后一项（鲸鱼娘）裁掉，
       // 所以放开高度上限并让列表可滚动，矮屏 / 横屏都能选到最后一项。
@@ -1603,6 +1484,68 @@ class _SettingsPageState extends State<SettingsPage>
   }
 
   /// 选择列表里的一行：缩略预览 + 名称 + GitHub 来源 + 当前勾选态。
+  Widget _buildAppIconOption(
+    BuildContext sheetCtx,
+    AppIconVariant variant,
+  ) {
+    final cs = Theme.of(sheetCtx).colorScheme;
+    final selected = _appIcon == variant.mode;
+    return ListTile(
+      leading: _buildAppIconPreview(variant, 40),
+      title: Text(variant.label),
+      subtitle: Text('GitHub@${variant.source}'),
+      trailing: Icon(
+        selected ? Icons.check_circle : Icons.radio_button_unchecked,
+        color: selected ? cs.primary : cs.outline,
+      ),
+      onTap: selected
+          ? null
+          : () {
+              // ignore: discarded_futures
+              _setAppIcon(variant.mode);
+              Navigator.of(sheetCtx).pop();
+            },
+    );
+  }
+
+  /// 图标缩略预览：红底投稿用原分层素材，其余使用对应预览图。
+  Widget _buildAppIconPreview(AppIconVariant variant, double size) {
+    if (variant.mode == 'minimal_red_note') {
+      // 投稿素材是自适应图标三件套：background 满版铺开，圆角由系统遮罩裁。
+      // 这里按其他缩略图相同的圆角比例裁一次，列表观感一致。
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(size * 0.22),
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Image.asset(
+                'assets/icon-contributions/minimal-red-note-background.png',
+                fit: BoxFit.cover,
+              ),
+              Image.asset(
+                'assets/icon-contributions/minimal-red-note-foreground.png',
+                fit: BoxFit.contain,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(size * 0.22),
+      child: Image.asset(
+        variant.previewAsset,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+      ),
+    );
+  }
+
+  /// 通过 Android activity-alias 切换桌面图标；失败时保持原值。
   Future<void> _setAppIcon(String mode) async {
     AppHaptics.lightImpact(HapticCategory.control);
     try {
@@ -1862,7 +1805,7 @@ class _SettingsPageState extends State<SettingsPage>
       // 大屏由 ContentWidth 按局部面板宽度自适应留白；手机（含横屏）沿用原限宽。
       body: bodyOverride ??
           (Platform.isWindows && _windowsSettingsLoading
-              ? const Center(child: M3ELoadingIndicator())
+              ? const Center(child: CircularProgressIndicator())
               : Platform.isWindows && _windowsSettingsReadFailed
               ? Center(
                   child: TextButton(
@@ -2737,13 +2680,6 @@ class _SettingsPageState extends State<SettingsPage>
                 entry.$1,
                 style: Theme.of(context).textTheme.labelMedium,
               ),
-              // 纯色底、无描边的圆角标签（与搜索页历史标签同款）：全局 chipTheme
-              // 带描边，必须显式写 BorderSide.none（置 null 会回落 M3 默认描边）。
-              backgroundColor: colorScheme.surfaceContainerHigh,
-              side: BorderSide.none,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-              ),
               onPressed: () {
                 final hit = kSettingsSearchIndex.where(
                   (e) =>
@@ -2935,12 +2871,6 @@ class _SettingsPageState extends State<SettingsPage>
       return false;
     }
     if (!carWithEntryAllowed(e, carWithSupported: _carWithUiSupported)) {
-      return false;
-    }
-    if (!carProjectionPauseEntryAllowed(
-      e,
-      projectionPauseSupported: _carWithUiSupported,
-    )) {
       return false;
     }
     // 播放过渡页内全部开关（含目录自身）均非 Android 不可见，按 subpage 整页过滤
@@ -3876,18 +3806,6 @@ class _SettingsPageState extends State<SettingsPage>
             context.read<CarModeProvider>().setPowerOffPauseEnabled(value);
           },
         ),
-        // 投屏断连自动暂停 / 车机重连续播：原生监听投屏虚拟屏增删，Dart 驱动 PlayerProvider。
-        // 仅 Android 非 TV 启动该服务，桌面/TV 隐藏入口（含搜索过滤），避免死开关。
-        if (_carWithUiSupported)
-          // search: 投屏 断连 断开 车机 重连 续播 自动暂停 自动恢复 下车
-          AppSwitchTile(
-            title: const Text('投屏断连自动暂停'),
-            subtitle: const Text('断开投屏立即暂停，重连车机后自动恢复播放'),
-            value: carMode.projectionPauseEnabled,
-            onChanged: (value) {
-              context.read<CarModeProvider>().setProjectionPauseEnabled(value);
-            },
-          ),
         _buildGroupLabel(
           carMode.useBottomLayout ? '面板高度' : '面板宽度',
           colorScheme,
@@ -5083,30 +5001,9 @@ class _SettingsPageState extends State<SettingsPage>
                       }
                     }
                   : null,
-              value: enabled,
-              onChanged: (value) {
-                if (glass) {
-                  kMiniPlayerScrollSinkEnabled.value = value;
-                  _settingsRepository.setMiniPlayerScrollSinkEnabled(value);
-                  if (kNavBarScrollCollapseEnabled.value) {
-                    kNavBarScrollCollapseEnabled.value = false;
-                    _settingsRepository.setNavBarScrollCollapseEnabled(false);
-                  }
-                } else {
-                  // 立即生效：主布局订阅该判定源，重建 ResponsiveScaffold。
-                  kNavBarScrollCollapseEnabled.value = value;
-                  _settingsRepository.setNavBarScrollCollapseEnabled(value);
-                  // 互斥：打开本项时关掉「播放条下沉为胶囊」的持久位。
-                  if (value && kMiniPlayerScrollSinkEnabled.value) {
-                    kMiniPlayerScrollSinkEnabled.value = false;
-                    _settingsRepository.setMiniPlayerScrollSinkEnabled(false);
-                  }
-                }
-              },
-            );
-          },
+            ),
+          ),
         ),
-        if (kLiquidGlassSupported) const GlassSinkRightTabTile(),
         // ⑤ 桌面布局：侧栏外壳总开关（默认关，开启后横竖屏皆用）
         _buildGroupLabel('布局与外壳', colorScheme),
         // search-item: 侧边栏宽度 | 侧栏 导航栏 宽度 dp 手机 平板 车机 Windows 桌面
@@ -9399,9 +9296,9 @@ class _SettingsPageState extends State<SettingsPage>
           leading: const Icon(Icons.system_update_outlined),
           trailing: Platform.isWindows
               ? (_isCheckingWindowsUpdate
-                    ? const M3ECircularProgressIndicator(
-                        size: 18,
-                        strokeWidth: 2,
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.refresh, size: 18))
               : const Icon(Icons.chevron_right, size: 18),
@@ -9482,7 +9379,11 @@ class _SettingsPageState extends State<SettingsPage>
           title: const Text('导出诊断日志'),
           leading: const Icon(Icons.bug_report_outlined),
           trailing: _isExportingLogs
-              ? const M3ECircularProgressIndicator(size: 18, strokeWidth: 2)
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
               : const Icon(Icons.share_outlined, size: 18),
           onTap: _isExportingLogs ? null : _exportDiagnosticLogs,
         ),
