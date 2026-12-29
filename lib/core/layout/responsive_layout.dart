@@ -2635,3 +2635,9 @@ double resolveGlassSinkButtonBottom({
   required double capsuleBottom,
   double capsuleHeight = BottomChromeDimens.discDiameter,
 }) {
+  final double bottom = capsuleBottom.isFinite ? capsuleBottom : 0.0;
+  final double height = capsuleHeight.isFinite && capsuleHeight > 0
+      ? capsuleHeight
+      : BottomChromeDimens.discDiameter;
+  return bottom + (height - kGlassSinkButtonSize) / 2;
+}
