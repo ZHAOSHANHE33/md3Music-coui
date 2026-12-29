@@ -2616,3 +2616,22 @@ class _CapsuleBounceState extends State<_CapsuleBounce>
   }
 }
 
+/// 圆钮在上划下沉过程中的可见度（0 = 不可见且不参与命中测试，1 = 完整在场）。
+///
+/// 淡入区间刻意落在行程末段 `[0.6, 1]`：胶囊的左缘要到 `scroll = 1` 才完全让出
+/// 圆钮的位置（内收量线性），圆钮若提前出现就会压在还没收进来的胶囊封面上；
+/// 末段起步时 Dock 已沉过大半，圆钮正好补位。
+double resolveGlassSinkButtonOpacity(double scroll) {
+  final double t = scroll.isFinite ? scroll.clamp(0.0, 1.0) : 0.0;
+  return ((t - 0.6) / 0.4).clamp(0.0, 1.0);
+}
+
+/// 圆钮距屏幕底的距离（dp）—— 与胶囊可见本体**同一行、垂直居中**。
+///
+/// [capsuleBottom]：胶囊**可见本体**底边距屏幕底的距离（宿主槽位的
+/// `bottomOffset` + 卡片自带的 12dp 底内边距）；[capsuleHeight]：胶囊可见高
+/// （恒为 [BottomChromeDimens.discDiameter]）。
+double resolveGlassSinkButtonBottom({
+  required double capsuleBottom,
+  double capsuleHeight = BottomChromeDimens.discDiameter,
+}) {
