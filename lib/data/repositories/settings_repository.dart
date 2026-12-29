@@ -330,6 +330,20 @@ class SettingsRepository {
     await prefs.setString(_keyLiquidGlassStyleOverrides, value);
   }
 
+  /// 液态玻璃上划收起态右侧圆钮对应的主页 tab id，默认「我的」。
+  static const String glassSinkRightTabPreferenceKey =
+      'settings_glass_sink_right_tab';
+
+  Future<String> getGlassSinkRightTabId() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(glassSinkRightTabPreferenceKey) ?? 'user';
+  }
+
+  Future<void> setGlassSinkRightTabId(String tabId) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(glassSinkRightTabPreferenceKey, tabId);
+  }
+
   /// 云盘上传「匹配官方曲库」开关（云盘页上传菜单/上传队列面板内切换）。
   /// 默认开启：上传前按文件 MD5 调 KMR 匹配，命中后关联官方歌曲信息
   /// （官方歌名/歌手/歌词/封面）。
@@ -2768,6 +2782,20 @@ class SettingsRepository {
   Future<void> setCarModePowerOffPause(bool value) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyCarModePowerOffPause, value);
+  }
+
+  /// 「投屏断连自动暂停 / 重连续播」开关（默认 true，避免下车断连后手机外放）。
+  static const String _keyCarProjectionPauseEnabled =
+      'settings_car_projection_pause_enabled';
+
+  Future<bool> getCarProjectionPauseEnabled() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_keyCarProjectionPauseEnabled) ?? true;
+  }
+
+  Future<void> setCarProjectionPauseEnabled(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyCarProjectionPauseEnabled, value);
   }
 
   /// 常驻播放器面板的宽度占比，默认 0.30。

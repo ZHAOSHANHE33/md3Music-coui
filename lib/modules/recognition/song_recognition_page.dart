@@ -946,15 +946,14 @@ class _SongRecognitionPageState extends State<SongRecognitionPage> {
                     ? colorScheme.tertiary
                     : colorScheme.error;
                 if (reduceMotion) {
-                  return SizedBox.square(
-                    dimension: _micRingSize,
-                    child: CircularProgressIndicator(
-                      value: _isRecognizing ? 1.0 : progress,
-                      strokeWidth: 3,
-                      strokeCap: StrokeCap.round,
-                      backgroundColor: colorScheme.surfaceContainerHighest,
-                      color: ringColor,
-                    ),
+                  // 移除动画：M3E 扁平进度环（value 非空时不启动动画控制器）。
+                  return M3ECircularProgressIndicator(
+                    value: _isRecognizing ? 1.0 : progress,
+                    size: _micRingSize,
+                    strokeWidth: 3,
+                    strokeCap: StrokeCap.round,
+                    backgroundColor: colorScheme.surfaceContainerHighest,
+                    color: ringColor,
                   );
                 }
                 return M3ECircularWavyProgressIndicator(

@@ -62,6 +62,7 @@ import 'core/services/startup_auto_play.dart';
 import 'core/services/windows_fullscreen.dart';
 import 'core/services/windows_taskbar_sync.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/ios_motion.dart';
 import 'core/theme/motion_constants.dart';
 import 'core/utils/artwork_color_extractor.dart';
 import 'core/utils/app_toast.dart';
@@ -161,6 +162,8 @@ import 'providers/theme_provider.dart';
 import 'providers/comment_display_provider.dart';
 import 'providers/song_match_provider.dart';
 import 'providers/car_mode_provider.dart';
+import 'core/services/car_projection_pause_service.dart';
+import 'core/services/playlist_track_add_retry_service.dart';
 import 'providers/listen_together_provider.dart';
 import 'services/kugou_server.dart';
 import 'widgets/dlna_casting_overlay.dart';
@@ -459,6 +462,22 @@ class _AppViewState extends State<_AppView> {
       // 当前账号登录态后台检查：首帧后开始计时，10 分钟后首次检查，
       // 确定过期才复用账号过期弹窗（无网络/未知不弹）。
       LoginExpiryMonitor.instance.attach();
+      // 「添加到歌单」跨启动补同步：上次未成功写入的歌单在登录态就绪后自动重试一次。
+      unawaited(PlaylistTrackAddRetryService.instance.restoreOnStartup());
+      // 投屏断连自动暂停 / 车机重连续播（仅 Android 非 TV）：直接复用 PlayerProvider 的
+      // pause/resume，保证会话、通知与进度一致。持局部变量引用，dispose 时 detach 释放。
+      if (supportsCarWith && !kTvBuild) {
+        final player = context.read<PlayerProvider>();
+        final carMode = context.read<CarModeProvider>();
+        unawaited(CarProjectionPauseService.instance.attach(
+          isPlaying: () => player.isPlaying,
+          onPause: () => player.pause(),
+          onResume: () => player.resume(),
+          enabled: () => carMode.projectionPauseEnabled,
+          settingsListenable: carMode,
+          playbackListenable: player,
+        ));
+      }
     });
     // 预测性返回 + 封面连贯过渡：两个开关互斥，冷启动一起载入并纠正历史同开的值
     // （裁决见 resolveCoverBackExclusivity，封面连贯过渡优先）。
@@ -908,6 +927,7 @@ class _AppViewState extends State<_AppView> {
     // v66：语音点歌回调一并摘除（旧 State 的闭包不得滞留）。
     VoiceSearchBridge.instance.dispose();
     LoginExpiryMonitor.instance.detach();
+    CarProjectionPauseService.instance.detach();
     _shortcutConfig?.removeListener(_applyDesktopShortcuts);
     _playerProvider?.removeListener(_onPlayerChanged);
     _coverThemeProvider?.removeListener(_onCoverTintSettingChanged);
@@ -1511,7 +1531,7 @@ class _MainLayoutState extends State<_MainLayout>
   /// **不能复用 [_miniPlayerHideController]**：它的目标 [_residentMiniPlayerHidden]
   /// 含 `kSecondaryPlayerEnabled.value`，悬浮形态下恒为 true —— 那是"恒定隐藏"，
   /// 不是切换进度（见 `docs/plans/2026-10-11-player-bar-morph-plan.md` §4.5）。
-  /// 故单开一条**一次性 260ms** 控制器，时长/曲线与底栏收展同源；值经 listener 写进
+  /// 故单开一条**一次性 500ms** 控制器，时长/曲线与底栏收展同源；值经 listener 写进
   /// [kBottomBarFormProgress]，静止时停在端点、零帧成本（不新增常驻 Ticker/repeat）。
   late final AnimationController _barFormController;
   late final CurvedAnimation _barFormCurve;
@@ -2291,7 +2311,7 @@ class _MainLayoutState extends State<_MainLayout>
     // 由 [_syncMiniPlayerHide] 在同一帧驱动到目标态。
     // 初值按目标态定端点（与 _chromeHide 按 widget.hideNavigation 定端点同一口径）：
     // 启动即处于收起形态（悬浮播放器开关在 runBootstrap 首帧前播种为 true）时，
-    // 不必等 _secondaryPageOnTop 上报后再 forward，省掉整段 260ms 帧提交——
+    // 不必等 _secondaryPageOnTop 上报后再 forward，省掉整段 500ms 帧提交——
     // 该形态下常驻条子树本就不渲染（见 _buildBody 的 kSecondaryPlayerEnabled 早退）。
     // initState 读 [_residentMiniPlayerHidden] 安全：三个全局 notifier 分别已播种 /
     // 定义即 false（kCoverFlowImmersiveActive 由 _syncImmersiveMode 在首帧 build 才
@@ -2306,8 +2326,9 @@ class _MainLayoutState extends State<_MainLayout>
     _miniPlayerHideTarget = initialMiniPlayerHide;
     _miniPlayerHide = CurvedAnimation(
       parent: _miniPlayerHideController,
-      curve: M3ExpressiveMotion.chromeSinkEasing,
-      reverseCurve: M3ExpressiveMotion.chromeRiseEasing,
+      // 玻璃档走 iOS smooth 弹簧（500ms 与时长一致）；非玻璃逐值不变。
+      curve: iosGlassGatedCurve(M3ExpressiveMotion.chromeSinkEasing),
+      reverseCurve: iosGlassGatedCurve(M3ExpressiveMotion.chromeRiseEasing),
     );
     kSecondaryPlayerEnabled.addListener(_syncMiniPlayerHide);
     // COUI 凝光开启/关闭会切换底部播放条的承载形态（见 _buildResidentMiniPlayer），
@@ -2315,9 +2336,11 @@ class _MainLayoutState extends State<_MainLayout>
     kCouiStyleOn.addListener(_syncMiniPlayerHide);
     kCouiStyleOn.addListener(_onBarFormSettingChanged);
     kSuppressResidentMiniPlayer.addListener(_syncMiniPlayerHide);
+    // 一级页面临时模式（发现页编辑态 / 本地音乐多选）：常驻条与底栏同步让位。
+    kPrimaryChromeSuppressed.addListener(_onPrimaryChromeSuppressedChanged);
     // 形态交叉过渡：目标由纯函数 [resolveBottomBarFormTarget] 给出（三项输入见
     // [_resolveBarFormTargetIsCapsule]）。初值按目标定端点（启动即处于胶囊形态时
-    // 不必再播一段 260ms）。
+    // 不必再播一段 500ms）。
     _barFormTargetIsCapsule = _resolveBarFormTargetIsCapsule();
     kBarFormFlightActive.value = false;
     kBarFormResidentIsSource.value = !_barFormTargetIsCapsule;
@@ -2329,8 +2352,9 @@ class _MainLayoutState extends State<_MainLayout>
     );
     _barFormCurve = CurvedAnimation(
       parent: _barFormController,
-      curve: M3ExpressiveMotion.panelCollapseEasing,
-      reverseCurve: M3ExpressiveMotion.panelExpandEasing,
+      // 玻璃档的形态交叉过渡走 iOS smooth 弹簧；非玻璃逐值不变。
+      curve: iosGlassGatedCurve(M3ExpressiveMotion.panelCollapseEasing),
+      reverseCurve: iosGlassGatedCurve(M3ExpressiveMotion.panelExpandEasing),
     );
     _barFormController.addListener(_publishBarFormProgress);
     // 交棒飞行结束/被吸附时解冻常驻条端点快照（见 _startBarFormFlight）。
@@ -2338,7 +2362,7 @@ class _MainLayoutState extends State<_MainLayout>
     kSecondaryPlayerEnabled.addListener(_onBarFormSettingChanged);
     kSecondaryPlayerOnPrimaryPages.addListener(_onBarFormSettingChanged);
     _publishBarFormProgress();
-    // 封面流横屏沉浸：常驻条并入底栏那条 260ms 通道（见 _residentMiniPlayerHidden）。
+    // 封面流横屏沉浸：常驻条并入底栏那条 500ms 通道（见 _residentMiniPlayerHidden）。
     // 该 notifier 由本State 的 _syncImmersiveMode 写入，listener 只驱动已存在的
     // _miniPlayerHideController，不新增任何动画对象（净帧增量 0）。
     kCoverFlowImmersiveActive.addListener(_syncMiniPlayerHide);
@@ -2464,6 +2488,8 @@ class _MainLayoutState extends State<_MainLayout>
     // ResponsiveScaffold 的 scrollCollapseEnabled 这一个入参）。
     kMiniPlayerScrollSinkEnabled.addListener(_onNavBarScrollCollapseChanged);
     unawaited(_loadMiniPlayerScrollSinkEnabled());
+    // 液态玻璃收起态右侧圆钮：形变层自己订阅通知器，这里只做启动载入。
+    unawaited(_loadGlassSinkRightTabId());
     // 底部导航栏 + 常驻 MiniPlayer 毛玻璃模糊（默认关）：本 State 的 build 里
     // 直接读 [bottomChromeBlurActive] 决定是否走毛玻璃底栏，切换后需重建
     // （与 kHideNavBarOnSecondaryPages 同模式）。液态玻璃 / 悬浮播放器开关也会
@@ -2556,6 +2582,7 @@ class _MainLayoutState extends State<_MainLayout>
     kCouiStyleOn.removeListener(_syncMiniPlayerHide);
     kCouiStyleOn.removeListener(_onBarFormSettingChanged);
     kSuppressResidentMiniPlayer.removeListener(_syncMiniPlayerHide);
+    kPrimaryChromeSuppressed.removeListener(_onPrimaryChromeSuppressedChanged);
     kCoverFlowImmersiveActive.removeListener(_syncMiniPlayerHide);
     _miniPlayerHideController.dispose();
     kSecondaryPlayerEnabled.removeListener(_onBarFormSettingChanged);
@@ -2794,6 +2821,15 @@ class _MainLayoutState extends State<_MainLayout>
     setState(() {});
   }
 
+  /// 一级页面临时模式（发现页编辑态 / 本地音乐多选）让位开关：
+  /// `hideNavigation` 读它（底栏走既有 500ms 收起通道），常驻条经
+  /// [_residentMiniPlayerHidden] 走同一条收起通道（[_syncMiniPlayerHide]）。
+  void _onPrimaryChromeSuppressedChanged() {
+    if (!mounted) return;
+    _syncMiniPlayerHide();
+    setState(() {});
+  }
+
   /// 启动时从持久化载入「滚动时底栏跟手收起」，写入全局
   /// [kNavBarScrollCollapseEnabled]（默认 false = 关闭）。
   Future<void> _loadNavBarScrollCollapseEnabled() async {
@@ -2835,6 +2871,14 @@ class _MainLayoutState extends State<_MainLayout>
     final bool effective = navCollapse ? false : enabled;
     if (kMiniPlayerScrollSinkEnabled.value != effective) {
       kMiniPlayerScrollSinkEnabled.value = effective;
+    }
+  }
+
+  /// 启动时从持久化载入液态玻璃收起态右侧圆钮对应的主页 tab id。
+  Future<void> _loadGlassSinkRightTabId() async {
+    final String tabId = await SettingsRepository().getGlassSinkRightTabId();
+    if (kGlassSinkRightTabId.value != tabId) {
+      kGlassSinkRightTabId.value = tabId;
     }
   }
 
@@ -3352,7 +3396,7 @@ class _MainLayoutState extends State<_MainLayout>
     // 重算一次（幂等）。**必须排到帧末**：本 State 是浮层所在 Stack 的
     // 后代，同步写全局进度会在同帧标记祖先 dirty（见 [_publishBarFormProgress]）。
     //
-    // 帧末重算只兜底两类：切 tab（[tabSwitch]，播 260ms 交棒）与其余顺带重算
+    // 帧末重算只兜底两类：切 tab（[tabSwitch]，播 500ms 交棒）与其余顺带重算
     // （[ambient] 吸附端点）。导航与设置切换有各自的显式入口（[_onPageRouteEvent]
     // / [_onBarFormSettingChanged]），不走这里，避免「目标没变却被当导航」。
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -3457,7 +3501,11 @@ class _MainLayoutState extends State<_MainLayout>
                   hideNavigation:
                       immersive ||
                       (_secondaryPageOnTop &&
-                          kHideNavBarOnSecondaryPages.value),
+                          kHideNavBarOnSecondaryPages.value) ||
+                      // 一级页面临时模式（发现页编辑态 / 本地音乐多选）：
+                      // 底栏让位给底部 Vibrant 悬浮工具栏；只动紧凑底栏，
+                      // 侧栏布局（hideRailNavigation）不受影响。
+                      kPrimaryChromeSuppressed.value,
                   hideRailNavigation: immersive || _secondaryPageOnTop,
                   // 主界面纵向滚动时底栏跟手收起（默认关）。开关切换后需重建，
                   // 故与 kHideNavBarOnSecondaryPages 同一模式挂监听。
@@ -3782,12 +3830,13 @@ class _MainLayoutState extends State<_MainLayout>
   /// - [kSecondaryPlayerEnabled]：悬浮播放器形态下它本就不存在；
   /// - [kCoverFlowImmersiveActive]：封面流横屏沉浸生效时（由 [_syncImmersiveMode]
   ///   在同一处 rebuild 写入，底栏的 `hideNavigation` 读的是同一个 `immersive`），
-  ///   常驻条同样进入收起目标，与底栏走同一条 260ms 通道；
+  ///   常驻条同样进入收起目标，与底栏走同一条 500ms 通道；
   /// - [kSuppressResidentMiniPlayer] **且** [_secondaryPageOnTop]：二级路由形态的设置页
   ///   停在当前 tab 栈顶时收起，合取的必要性见该 notifier 的文档。
   bool get _residentMiniPlayerHidden =>
       (kSecondaryPlayerEnabled.value && !kCouiStyleOn.value) ||
       kCoverFlowImmersiveActive.value ||
+      kPrimaryChromeSuppressed.value ||
       (kSuppressResidentMiniPlayer.value && _secondaryPageOnTop);
 
   /// 把常驻条收起动画驱动到目标态（幂等）。四项输入（悬浮开关、沉浸标志、设置页
@@ -3798,7 +3847,7 @@ class _MainLayoutState extends State<_MainLayout>
   /// 沉浸项的口径说明：进入沉浸的这一次收起**看不见动画** —— [_buildBody] 的
   /// `if (!immersive)` 会把常驻条子树整块摘掉；目标态在此处仍要置位，是为了
   /// 退出沉浸时子树重新挂上后动画从收起端点反向播放（与底栏同一条控制器、
-  /// 同一 260ms），并保证 `_miniPlayerHideTarget` 与子树在场时的视觉状态不背离。
+  /// 同一 500ms），并保证 `_miniPlayerHideTarget` 与子树在场时的视觉状态不背离。
   void _syncMiniPlayerHide() {
     if (!mounted) return;
     final hide = _residentMiniPlayerHidden;
@@ -3994,13 +4043,13 @@ class _MainLayoutState extends State<_MainLayout>
     }
   }
 
-  /// 本次形态翻转之后，导航栏还会不会在转场收敛时起 260ms 收起/恢复动画
+  /// 本次形态翻转之后，导航栏还会不会在转场收敛时起 500ms 收起/恢复动画
   /// —— 交棒窗口据此顺延（两端真身要等导航栏落定才到结算端点）。
   bool _barFormNavWillToggle() {
     // 横屏 rail 布局：侧栏已改为与竖屏底栏同一套逐帧收起动画（槽位宽度按
     // 进度收缩，见 responsive_layout 的 _buildRailLayout），且 rail 恒随二级页
     // 翻转收起（hideRailNavigation，不受设置开关影响）——转场收敛后 rail 仍有
-    // 260ms 在变几何，内容区宽（胶囊 trackW 的来源）逐帧变。不顺延窗口的话，
+    // 500ms 在变几何，内容区宽（胶囊 trackW 的来源）逐帧变。不顺延窗口的话，
     // 交棒发生在 rail 半滑出时：端点按"已全宽"解析、真身仍在让 rail，胶囊
     // 位置/宽度当场跳变。与竖屏同口径顺延 + settle slack。
     if (usesNavigationRail(MediaQuery.sizeOf(context).width)) {
@@ -4105,7 +4154,7 @@ class _MainLayoutState extends State<_MainLayout>
     // 兜底看门狗：两帧之后窗口若还开着、动画却根本没在跑（被外部 stop、或未来
     // 任何「开窗没驱动」的同类故障），当场吸附收窗，不留永久残条。只核对一次，
     // 不新增 Ticker / Timer（AGENTS §10）。正常飞行这里必然看到 isAnimating=true
-    // （窗口最短也是 260ms，两帧远不到终点）。
+    // （窗口最短也是 500ms，两帧远不到终点）。
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -4226,6 +4275,13 @@ class _MainLayoutState extends State<_MainLayout>
         visibleTabs: visibleTabs,
         selectedIndex: _selectedIndex,
         pageBuilder: _buildPageForTab,
+        enableSwipePaging: true,
+        onTabSelected: (index) {
+          if (isFullPlayerOnTop) return;
+          setState(() {
+            _selectedIndex = index;
+          });
+        },
         persistentBarBuilder: (tabId) =>
             PrimaryPagePersistentBar(tabId: tabId),
         onSecondaryRouteChanged: _onSecondaryRouteChanged,
@@ -4256,7 +4312,7 @@ class _MainLayoutState extends State<_MainLayout>
                 // 封面流页横屏沉浸：隐藏 MiniPlayer，实现全屏浏览。
                 // 沉浸下子树直接不挂载（收起动画看不见播放），但目标态仍经
                 // [_residentMiniPlayerHidden] 的沉浸项置位，退出沉浸重新挂载时从
-                // 收起端点反向播放，与底栏同一条 260ms 通道。
+                // 收起端点反向播放，与底栏同一条 500ms 通道。
                 // 二级路由形态的设置页开在当前 tab 栈顶时，常驻条与底栏同一节奏
                 // 收起/展开（见 [_syncMiniPlayerHide]），沉底式收缩（底边贴住底栏
                 // 槽位、顶缘被裁），与底栏「槽位收缩 + 下沉」同一视觉语言。

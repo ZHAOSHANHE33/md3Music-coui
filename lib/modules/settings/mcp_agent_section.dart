@@ -5,6 +5,7 @@ import 'dart:async';
 // debugCheckHasMaterial，而 material_ui 的组件树里没有 Flutter 的 Material widget，
 // 进设置二级页会直接抛 "No Material widget found"（实测崩溃）。
 import 'package:material_ui/material_ui.dart';
+import 'package:m3e_core/m3e_core.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -44,7 +45,7 @@ class _McpAgentSectionState extends State<McpAgentSection> {
     if (settings == null) {
       return const Padding(
         padding: EdgeInsets.all(AppSpacing.xl),
-        child: Center(child: CircularProgressIndicator()),
+        child: Center(child: M3ELoadingIndicator()),
       );
     }
 

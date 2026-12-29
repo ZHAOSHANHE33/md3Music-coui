@@ -2730,6 +2730,7 @@ class AudioPlaybackService : Service() {
             // 适配 CarWith：headless 引擎同样要能读连接态/车机深浅色（主题跟随、
             // 歌词心跳都靠 Dart 侧这条通道取快照），与 MainActivity 用同一注册函数。
             CarWithState.register(engine, applicationContext)
+            CarProjectionGuard.register(engine, applicationContext)
             // 魅族状态栏歌词：headless 引擎同样需要，否则后台切歌时收不到歌词行推送
             FlymeLyricBridge.registerChannel(engine, applicationContext)
             restoreLyriconStateIfNeeded()

@@ -13,7 +13,6 @@ import '../../widgets/glass/glass_controls.dart';
 import 'discover_card_shape.dart';
 
 export 'discover_grid.dart' show DiscoverSectionsSliver, DiscoverSectionsSliverState;
-export 'discover_tile.dart' show DiscoverEditController;
 export 'discover_card_shape.dart' show DiscoverCardShape;
 
 enum DiscoverSection {

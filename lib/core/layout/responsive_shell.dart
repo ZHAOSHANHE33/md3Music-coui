@@ -10,6 +10,7 @@ import '../platform_capabilities.dart';
 import '../remote/tv_edge_nested_handoff.dart';
 import '../remote/tv_focus_debug.dart';
 import '../remote/tv_top_chrome_scope.dart';
+import '../utils/tab_snap_physics.dart';
 import 'adaptive_navigator.dart';
 import 'page_layout.dart';
 import 'tv_fab_focus_bridge.dart';
@@ -25,10 +26,19 @@ class ResponsiveShell extends StatefulWidget {
     this.persistentBarBuilder,
     this.onSecondaryRouteChanged,
     this.onPageRouteEvent,
+    this.enableSwipePaging = false,
+    this.onTabSelected,
   });
 
   final List<TabItem> visibleTabs;
   final int selectedIndex;
+
+  /// 非 TV 手机/平板壳开启：一级页面之间支持左右横滑切换（覆盖默认与自定义
+  /// 添加的全部 [visibleTabs]）。关闭时保持原 `IndexedStack` 仅点导航切换。
+  final bool enableSwipePaging;
+
+  /// 横滑落定切换到新的一级页时回调（参数为新页在 [visibleTabs] 中的索引）。
+  final ValueChanged<int>? onTabSelected;
   /// 第二参 activationCount = 该 tab 被切到的次数（issue #279）：壳层递增后
   /// 传给 `ContentEntrance.replayToken`，让切回已保活的 tab 也重播入场动画。
   final Widget Function(String, int) pageBuilder;
@@ -103,6 +113,11 @@ class ResponsiveShellState extends State<ResponsiveShell> {
   /// `ContentEntrance.replayToken` 传入 pageBuilder —— IndexedStack 保活让已
   /// 访问过的 tab 不再重建，令牌变化才让入场动画在每次切回时重播。
   final Map<String, int> _activationCounters = {};
+
+  /// 一级横滑容器控制器（仅 [ResponsiveShell.enableSwipePaging] 为 true 时创建）。
+  PageController? _swipePageController;
+  bool _swipeDepthRebuildScheduled = false;
+  int? _swipeAnimTarget;
 
   /// 每个 Tab 内容栈自己的框架 Hero 控制器（与 [_navKeys] 一一对应）。
   ///
@@ -179,6 +194,11 @@ class ResponsiveShellState extends State<ResponsiveShell> {
   @override
   void initState() {
     super.initState();
+    if (widget.enableSwipePaging && widget.visibleTabs.isNotEmpty) {
+      _swipePageController = PageController(
+        initialPage: widget.selectedIndex.clamp(0, widget.visibleTabs.length - 1),
+      );
+    }
     // tv: 监听焦点变化，专门捕捉"焦点逃逸到本 tab 内的空范围节点"。
     //
     // 这是按键触发的现象（不是路由/切 tab 事件），事件钩子捕不到：在详情面板
@@ -194,6 +214,7 @@ class ResponsiveShellState extends State<ResponsiveShell> {
 
   @override
   void dispose() {
+    _swipePageController?.dispose();
     if (kTvBuild) FocusManager.instance.removeListener(_onFocusChangedTv);
     for (final controller in _tabHeroControllers.values) {
       controller.dispose();
@@ -316,6 +337,65 @@ class ResponsiveShellState extends State<ResponsiveShell> {
       final tabId = widget.visibleTabs[index].id;
       _activationCounters[tabId] = (_activationCounters[tabId] ?? 0) + 1;
     }
+    if (widget.enableSwipePaging) {
+      if (_swipePageController == null && widget.visibleTabs.isNotEmpty) {
+        _swipePageController = PageController(
+          initialPage: widget.selectedIndex
+              .clamp(0, widget.visibleTabs.length - 1),
+        );
+      }
+      if (oldWidget.selectedIndex != widget.selectedIndex ||
+          oldWidget.visibleTabs != widget.visibleTabs ||
+          oldWidget.enableSwipePaging != widget.enableSwipePaging) {
+        _scheduleSwipePageSync();
+      }
+    }
+  }
+
+  /// 帧末把横滑 `PageView` 对齐外部 [ResponsiveShell.selectedIndex]：
+  /// 点相邻底部按钮走平滑横滑过渡，跨多页直接跳切避免穿插滚过中间页；
+  /// 添加/隐藏一级页导致索引位移时对齐，已在目标页或已在飞向目标时不重复触发。
+  void _scheduleSwipePageSync({bool animateAdjacent = true}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !widget.enableSwipePaging || widget.visibleTabs.isEmpty) {
+        return;
+      }
+      final controller = _swipePageController;
+      if (controller == null || !controller.hasClients) return;
+      final target =
+          widget.selectedIndex.clamp(0, widget.visibleTabs.length - 1);
+      final current = (controller.page ?? target).round();
+      if (_swipeAnimTarget != null) {
+        if (_swipeAnimTarget == target) return;
+        _swipeAnimTarget = null;
+      }
+      if (current == target) return;
+      if (animateAdjacent && (target - current).abs() == 1) {
+        _swipeAnimTarget = target;
+        controller
+            .animateToPage(
+          target,
+          duration: const Duration(milliseconds: 320),
+          curve: Curves.easeOutCubic,
+        )
+            .whenComplete(() {
+          if (_swipeAnimTarget == target) _swipeAnimTarget = null;
+        });
+      } else {
+        controller.jumpToPage(target);
+      }
+    });
+  }
+
+  void _onSwipePageChanged(int page) {
+    if (page < 0 || page >= widget.visibleTabs.length) return;
+    _visited.add(widget.visibleTabs[page].id);
+    if (page != widget.selectedIndex) {
+      widget.onTabSelected?.call(page);
+    }
+    // 外部若拒绝了切页（如 FullPlayer 在栈顶忽略切换），下一帧对齐外部选中页；
+    // 正常回传场景 widget.selectedIndex 已等于 page，此处直接跳过不再动画。
+    _scheduleSwipePageSync(animateAdjacent: false);
   }
 
   /// tv: 首帧 / 切 tab 后把顶栏焦点交还一次。
@@ -376,6 +456,16 @@ class ResponsiveShellState extends State<ResponsiveShell> {
 
   void _onRouteDepthChanged(String tabId) {
     _scheduleDepthReport();
+    // 当前一级 tab 进出二级页面会影响外层一级横滑开关（二级页禁外层切 tab）。
+    // 必须推迟到帧末：内层 Navigator 首帧 initState 同步 push 根路由会触发
+    // didPush observer，同步 setState 会抛「build 期间 markNeedsBuild」。
+    if (widget.enableSwipePaging && mounted && !_swipeDepthRebuildScheduled) {
+      _swipeDepthRebuildScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _swipeDepthRebuildScheduled = false;
+        if (mounted && widget.enableSwipePaging) setState(() {});
+      });
+    }
     // tv: 二级页 push/pop 同样会让焦点冻结在 ExcludeFocus 排除的子树里
     // （返回歌单详情后焦点丢失、按键无效），故每次路由深度变化都做一次
     // 「焦点卡死检测 + 移交」。理由见 [_ensureFocusAfterTabSwitch]。
@@ -766,6 +856,43 @@ class ResponsiveShellState extends State<ResponsiveShell> {
     if (isFirstBuild && kTvBuild) {
       _scheduleNavFocusRetentionForIndex(index);
     }
+    if (widget.enableSwipePaging && _swipePageController != null) {
+      // 二级页面（含详情独占全屏）打开时不横滑切一级 tab，避免把内层路由栈
+      // 留在后台 tab 造成「滑完发现还在详情页但底部导航变了」的错位。
+      final onSecondary = (_depths[activeId]?.hasPushedRoute ?? false) ||
+          (_detailExclusive[activeId] ?? false);
+      final canSwipe = !onSecondary && widget.visibleTabs.length > 1;
+      return PageView.builder(
+        key: const ValueKey('responsive-shell-swipe-pager'),
+        controller: _swipePageController,
+        itemCount: widget.visibleTabs.length,
+        // 临界阻尼无回弹吸附：松手利落到位，无拖尾与二次回弹。
+        physics: canSwipe
+            ? const TabSnapPhysics()
+            : const NeverScrollableScrollPhysics(),
+        onPageChanged: _onSwipePageChanged,
+        itemBuilder: (context, pageIndex) {
+          final tab = widget.visibleTabs[pageIndex];
+          final active = tab.id == activeId;
+          // 与 IndexedStack 一致的懒建语义：滑入视口预建邻页时即记为已访问。
+          _visited.add(tab.id);
+          // KeepAlive 保证离屏超过预建范围的 tab 不销毁，内层 Navigator 栈与
+          // 页面状态完整保活。activationCount 固定传 0：横向跟手平移本身即切页
+          // 过渡，不再叠加 ContentEntrance 的向上浮动重播（避免落定后往上蹦）。
+          return _KeepAliveSwipeTab(
+            key: ValueKey('swipe-keepalive-${tab.id}'),
+            child: TickerMode(
+              key: ValueKey(tab.id),
+              enabled: active,
+              child: ExcludeFocus(
+                excluding: !active,
+                child: _buildTab(tab.id, fixedActivationToken: 0),
+              ),
+            ),
+          );
+        },
+      );
+    }
     return IndexedStack(
       index: index,
       children: [
@@ -868,7 +995,7 @@ class ResponsiveShellState extends State<ResponsiveShell> {
     );
   }
 
-  Widget _buildTab(String id) {
+  Widget _buildTab(String id, {int? fixedActivationToken}) {
     final navigator = Navigator(
       key: _navKeys.putIfAbsent(id, () => GlobalKey<NavigatorState>()),
       observers: [
@@ -901,8 +1028,9 @@ class ResponsiveShellState extends State<ResponsiveShell> {
           final page = widget.pageBuilder(
             id,
             // 入场重播令牌（issue #279）：切 tab 时壳层递增，切回已保活的
-            // tab 也重播入场动画。
-            _activationCounters[id] ?? 0,
+            // tab 也重播入场动画。横滑分页模式传固定令牌，避免横向滑动后
+            // 再叠加向上浮动入场。
+            fixedActivationToken ?? (_activationCounters[id] ?? 0),
           );
           // tv: 双栏 Master-Detail 保留（聚焦即选中的 tab 语义照常生效）。
           // 此前 TV 一度跳过它——但「黑边/内容加载出错」的真因是
@@ -1201,5 +1329,27 @@ class _TabRouteDepthObserver extends NavigatorObserver {
     if (newRoute != null) _present.add(newRoute);
     onPageRouteEvent?.call(newRoute ?? oldRoute ?? _present.last);
     _onChanged();
+  }
+}
+
+/// 外层一级 `PageView` 的保活包装：离屏子项不销毁，保留各 tab 内层 Navigator 栈与状态。
+class _KeepAliveSwipeTab extends StatefulWidget {
+  const _KeepAliveSwipeTab({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<_KeepAliveSwipeTab> createState() => _KeepAliveSwipeTabState();
+}
+
+class _KeepAliveSwipeTabState extends State<_KeepAliveSwipeTab>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
   }
 }

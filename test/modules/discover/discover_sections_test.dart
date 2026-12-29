@@ -9,6 +9,7 @@ import 'package:md3music/data/repositories/settings_repository.dart';
 import 'package:md3music/modules/discover/discover_sections.dart';
 import 'package:md3music/data/models/album.dart';
 import 'package:md3music/widgets/compact_album_grid.dart';
+import 'package:md3music/widgets/m3e_floating_toolbar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Widget _layout(DiscoverSectionConfig config, VoidCallback onEdit, {Widget? status}) =>
@@ -176,10 +177,10 @@ void main() {
     final home = tester.getRect(_cell(DiscoverSection.homeDiscover));
     final songs = tester.getRect(_cell(DiscoverSection.newSongs));
     final albums = tester.getRect(_cell(DiscoverSection.newAlbums));
-    // 整行 FM 占满内容宽（左右各 16 页边距）。
-    expect(fmWidth, 1200 - 32);
-    // 格宽 = (宽 - 左右各 32 - 间距 12×3) / 4，wide 2×1 = 格宽×2 + 间距 12。
-    final wideW = (1200 - 64 - 36) / 4 * 2 + 12;
+    // 整行 FM 占满内容宽（槽位无页边距，卡片自带 16 内边距）。
+    expect(fmWidth, 1200);
+    // 格宽 = (宽 - 左右各 16 - 间距 12×3) / 4，wide 2×1 = 格宽×2 + 间距 12。
+    final wideW = (1200 - 32 - 36) / 4 * 2 + 12;
     expect(daily.width, closeTo(wideW, 0.01));
     expect(songs.width, closeTo(wideW, 0.01));
     expect(albums.width, closeTo(wideW, 0.01));
@@ -218,11 +219,11 @@ void main() {
 
     // 槽位默认整行：占满内容宽；旧的 discoveryCards 整行条目不再出现。
     final card = tester.getRect(_cell(DiscoverSection.conceptCard1));
-    expect(card.width, 1200 - 32);
-    expect(card.left, 16);
+    expect(card.width, 1200);
+    expect(card.left, 0);
     expect(_cell(DiscoverSection.discoveryCards), findsNothing);
     expect(tester.getRect(_cell(DiscoverSection.conceptNewSong)).width,
-        closeTo((1200 - 64 - 36) / 4 * 2 + 12, 0.01));
+        closeTo((1200 - 32 - 36) / 4 * 2 + 12, 0.01));
     expect(tester.takeException(), isNull);
   });
 
@@ -238,10 +239,10 @@ void main() {
     expect(_cell(DiscoverSection.homeDiscover), findsNothing);
     // wide 2×1 在 390 宽下占内容宽的一半（四列网格的两列）。
     expect(tester.getSize(_cell(DiscoverSection.daily)).width,
-        closeTo((390 - 64 - 36) / 4 * 2 + 12, 0.01));
+        closeTo((390 - 32 - 36) / 4 * 2 + 12, 0.01));
     expect(tester.getRect(_cell(DiscoverSection.newSongs)).top,
         tester.getRect(_cell(DiscoverSection.daily)).top);
-    expect(tester.getSize(_cell(DiscoverSection.personalFm)).width, 390 - 32);
+    expect(tester.getSize(_cell(DiscoverSection.personalFm)).width, 390);
     expect(tester.takeException(), isNull);
   });
 
@@ -268,7 +269,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('编辑态页尾「恢复默认」提交当前平台默认布局', (tester) async {
+  testWidgets('编辑态浮栏「恢复默认」提交当前平台默认布局', (tester) async {
     tester.view.physicalSize = const Size(800, 1200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -278,13 +279,39 @@ void main() {
           .where((s) => s != DiscoverSection.personalFm && s != DiscoverSection.daily)
           .toSet(),
     ).withSize(DiscoverSection.daily, DiscoverSectionSize.compact);
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: CustomScrollView(slivers: [
-      DiscoverSectionsSliver(
-        config: shown,
-        editing: true,
-        onEdit: () {},
-        onConfigChanged: (next) => committed = next,
-        sectionBuilder: (section) => const SizedBox(height: 40),
+    // 复刻页面接线：网格 + 底部 Vibrant 悬浮工具栏，恢复默认走网格 State 的
+    // 公共入口（非 TV 的编辑动作已从页尾迁到浮栏）。
+    final gridKey = GlobalKey<DiscoverSectionsSliverState>();
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Stack(children: [
+      CustomScrollView(slivers: [
+        DiscoverSectionsSliver(
+          key: gridKey,
+          config: shown,
+          editing: true,
+          onEdit: () {},
+          onConfigChanged: (next) => committed = next,
+          sectionBuilder: (section) => const SizedBox(height: 40),
+        ),
+      ]),
+      Positioned(
+        left: 16,
+        right: 16,
+        bottom: 12,
+        child: Center(
+          child: M3EFloatingToolbar(
+            label: '编辑模式',
+            primaryLabel: '完成',
+            onPrimary: () {},
+            actions: [
+              M3EFloatingToolbarAction(
+                icon: Icons.restore,
+                tooltip: '恢复默认',
+                widgetKey: const ValueKey('discover-reset-default'),
+                onPressed: () => gridKey.currentState?.resetToDefaults(),
+              ),
+            ],
+          ),
+        ),
       ),
     ]))));
     await tester.pumpAndSettle();

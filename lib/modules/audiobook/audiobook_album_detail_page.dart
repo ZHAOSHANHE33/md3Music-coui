@@ -996,10 +996,8 @@ class _AudiobookAlbumDetailPageState extends State<AudiobookAlbumDetailPage> {
       padding: const EdgeInsets.symmetric(vertical: 14),
       child: Center(
         child: _loadingMore
-            ? const SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(strokeWidth: 2),
+            ? const M3ELoadingIndicator(
+                constraints: BoxConstraints.tightFor(width: 20, height: 20),
               )
             : const SizedBox(height: 20),
       ),

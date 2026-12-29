@@ -20,7 +20,6 @@ import '../../core/remote/tv_reorder.dart';
 import '../../core/theme/app_dimens.dart';
 import '../../core/utils/app_text_context_menu.dart';
 import '../../core/utils/app_toast.dart';
-import '../../core/utils/tab_snap_physics.dart';
 import '../../widgets/glass/glass_controls.dart';
 import '../../widgets/glass/glass_dialog.dart';
 import '../../widgets/glass/glass_sheet.dart';
@@ -1230,7 +1229,7 @@ class _FavoritesPageState extends State<FavoritesPage>
             final double top = MediaQuery.paddingOf(inner).top;
             return TabBarView(
               controller: _tabController,
-              physics: const TabSnapPhysics(),
+              physics: const NeverScrollableScrollPhysics(), // 横滑切一级页，子页签点按钮选择
               children: [
                 _buildPlaylistsTab(top),
                 _buildAlbumsTab(top),
@@ -1259,7 +1258,7 @@ class _FavoritesPageState extends State<FavoritesPage>
             final double top = MediaQuery.paddingOf(inner).top;
             return TabBarView(
               controller: _tabController,
-              physics: const TabSnapPhysics(),
+              physics: const NeverScrollableScrollPhysics(), // 横滑切一级页，子页签点按钮选择
               children: [
                 _buildPlaylistsTab(top),
                 _buildAlbumsTab(top),
@@ -1288,7 +1287,7 @@ class _FavoritesPageState extends State<FavoritesPage>
           child: ContentWidth(
             child: TabBarView(
               controller: _tabController,
-              physics: const TabSnapPhysics(),
+              physics: const NeverScrollableScrollPhysics(), // 横滑切一级页，子页签点按钮选择
               children: [
                 _buildPlaylistsTab(0),
                 _buildAlbumsTab(0),
@@ -2578,13 +2577,10 @@ class _PlaylistCoverOverlayState extends State<_PlaylistCoverOverlay>
               child: widget.loading
                   ? Center(
                       key: const ValueKey('cover-loading'),
-                      child: SizedBox(
-                        width: AppCapsule.cellIcon,
-                        height: AppCapsule.cellIcon,
-                        child: CircularProgressIndicator(
-                          strokeWidth: AppSpacing.xxs,
-                          color: cs.onPrimary,
-                        ),
+                      child: M3ECircularProgressIndicator(
+                        size: AppCapsule.cellIcon,
+                        strokeWidth: AppSpacing.xxs,
+                        color: cs.onPrimary,
                       ),
                     )
                   : const SizedBox.shrink(key: ValueKey('cover-idle')),

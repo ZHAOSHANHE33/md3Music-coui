@@ -454,9 +454,12 @@ class _DesktopTwoPaneState extends State<DesktopTwoPane> {
   // 整屏详情，不会进到这里的窄分支。
   ({double masterLeft, double masterWidth, double detailLeft,
     double detailWidth, bool twoPane}) _geometry(
-    double width, {List<Rect> obstructions = const []}
-  ) => resolvePaneGeometry(
+    double width, {
+    List<Rect> obstructions = const [],
+    double? twoPaneBreakpointWidth,
+  }) => resolvePaneGeometry(
     width: width,
+    twoPaneBreakpointWidth: twoPaneBreakpointWidth,
     masterFraction: _isWindows && width > 16
         ? _masterFraction * (width - 16) / width
         : _masterFraction,
@@ -686,6 +689,10 @@ class _DesktopTwoPaneState extends State<DesktopTwoPane> {
   }
 
   Widget _buildLayout(BuildContext context) {
+    // 横屏 rail 布局下，内容区约束会随侧栏避让动画逐帧变化；断点判定改读
+    // 侧栏仍在场时的稳定宽度，实际几何仍用当前 c.maxWidth。
+    final double? twoPaneBreakpointWidth =
+        TwoPaneBreakpointScope.maybeOf(context);
     return LayoutBuilder(
       builder: (context, c) {
         final isWindows = defaultTargetPlatform == TargetPlatform.windows;
@@ -719,7 +726,11 @@ class _DesktopTwoPaneState extends State<DesktopTwoPane> {
             leftInset: leftInset,
           );
           _logFoldLayout(mq, c.maxWidth, leftInset, obstructions);
-          final geometry = _geometry(c.maxWidth, obstructions: obstructions);
+          final geometry = _geometry(
+            c.maxWidth,
+            obstructions: obstructions,
+            twoPaneBreakpointWidth: twoPaneBreakpointWidth,
+          );
           final twoPane = geometry.twoPane;
           final width = geometry.masterWidth;
           // 单栏 + 有详情 = 详情整屏盖住 master，壳层据此认定二级页面。

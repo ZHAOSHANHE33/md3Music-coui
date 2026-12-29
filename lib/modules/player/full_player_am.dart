@@ -53,6 +53,7 @@ import '../../widgets/scroll_aware_app_bar.dart';
 import '../../widgets/player_top_bar_actions.dart';
 import '../../widgets/player_top_bar_tab_dots.dart';
 import '../../widgets/depth_cover_host.dart';
+import '../../widgets/m3e_heart_pop.dart';
 import '../../widgets/marquee_text.dart';
 import '../../widgets/player_dock/tv_player_edge_action.dart';
 import '../../core/utils/artwork_color_extractor.dart';
@@ -177,6 +178,9 @@ class _AmStyleFullPlayerState extends State<AmStyleFullPlayer>
   static const double _kTopBarCaptionMinWidth = 400;
 
   late TabController _tabController;
+
+  /// 收藏爱心 pop 的触发计数（每次点按 +1，交给 [M3EHeartPop] 播 1.0→1.32→1.0）。
+  int _favoritePopTick = 0;
 
   /// 播放列表 tab 左滑跟手的驱动（见 playlist_swipe_driver.dart）。
   /// 真正执行的是 [_pagerKey] 指向的 pager，本类只负责把面板上报的进度
@@ -1697,13 +1701,12 @@ class _AmStyleFullPlayerState extends State<AmStyleFullPlayer>
                       child: Stack(
                         alignment: Alignment.center,
                         children: [
-                          CircularProgressIndicator(
+                          M3ECircularProgressIndicator(
                             value: ring,
+                            size: 40,
                             strokeWidth: 3,
                             backgroundColor: Colors.white24,
-                            valueColor: const AlwaysStoppedAnimation<Color>(
-                              Colors.white,
-                            ),
+                            color: Colors.white,
                           ),
                           Icon(
                             _zenMode
@@ -5236,6 +5239,7 @@ class _AmStyleFullPlayerState extends State<AmStyleFullPlayer>
                         ? (couiA ? colorScheme.primary : Colors.redAccent)
                         : Colors.white,
                     onTap: () {
+                      setState(() => _favoritePopTick++);
                       if (isFavorited) {
                         AppHaptics.click(HapticCategory.transport);
                       } else {
@@ -5276,11 +5280,12 @@ class _AmStyleFullPlayerState extends State<AmStyleFullPlayer>
     VoidCallback? onLongPress,
     String? debugLabel,
     String? semanticLabel,
+    Widget? bodyChild,
   }) {
     final body = SizedBox(
       width: 48,
       height: 48,
-      child: Center(child: Icon(icon, size: 24, color: color)),
+      child: Center(child: bodyChild ?? Icon(icon, size: 24, color: color)),
     );
     if (kTvBuild) {
       return TvPlayerEdgeAction(

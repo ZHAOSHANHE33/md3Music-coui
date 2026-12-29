@@ -241,6 +241,8 @@ class _SheetSquarePageState extends State<SheetSquarePage>
         final double topInset = MediaQuery.paddingOf(inner).top;
         return TabBarView(
           controller: _tabController,
+          // 一级横滑切底部 tab 优先，子页签改点顶部按钮选择。
+          physics: const NeverScrollableScrollPhysics(),
           children: [
             _buildListTab(0, topInset),
             _buildListTab(1, topInset),

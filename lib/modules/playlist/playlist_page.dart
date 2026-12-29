@@ -40,6 +40,7 @@ import '../../widgets/m3e_sort_sheet.dart';
 import '../../widgets/playlist_comments_view.dart';
 import '../../widgets/playlist_cover_hero.dart';
 import '../../widgets/keyboard_expand_sheet.dart';
+import '../../widgets/m3e_floating_toolbar.dart';
 import '../player/secondary_mini_player.dart';
 import 'playlist_songs_loader.dart';
 import '../../services/kugou_api/playlist_track_order.dart';
@@ -56,8 +57,10 @@ class PlaylistPage extends StatefulWidget {
   /// 可选扩展：顶栏额外操作按钮（默认关闭，由宿主注入）。
   static List<Widget> Function(BuildContext context)? extraAppBarActionsBuilder;
 
-  /// 可选扩展：多选栏的额外操作按钮（默认关闭，由宿主注入，用于多选批量操作）。
-  static List<Widget> Function(
+  /// 可选扩展：多选工具栏的额外动作（默认关闭，由宿主注入，用于多选批量操作）。
+  /// 返回 [M3EFloatingToolbarAction]：非 TV 直接进底部 Vibrant 悬浮工具栏，
+  /// TV 回落顶栏旧图标钮样式（同一份图标 / tooltip / 可用态）。
+  static List<M3EFloatingToolbarAction> Function(
     BuildContext context,
     ColorScheme colorScheme,
     int selectedCount,
@@ -198,6 +201,24 @@ class _PlaylistPageState extends State<PlaylistPage> {
   bool _isMultiSelectMode = false;
   final Set<String> _selectedSongIds = {};
 
+  /// 是否由本页持有「底部 chrome 让位」开关（见 [kPrimaryChromeSuppressed]）。
+  bool _holdsChromeSuppression = false;
+
+  /// 多选态 ↔ 底部 chrome 让位：非 TV 多选时隐藏二级迷你播放器并释放底部
+  /// 预留，把底部让给 Vibrant 悬浮工具栏（与本地音乐文件夹多选同口径）。
+  void _syncMultiSelectChromeSuppressed() {
+    final bool want = !kTvBuild && _isMultiSelectMode;
+    if (want == _holdsChromeSuppression) return;
+    _holdsChromeSuppression = want;
+    kPrimaryChromeSuppressed.value = want;
+  }
+
+  void _releaseChromeSuppression() {
+    if (!_holdsChromeSuppression) return;
+    _holdsChromeSuppression = false;
+    kPrimaryChromeSuppressed.value = false;
+  }
+
   /// M3E 撤销条：删歌采用「延迟提交」——本地列表先移除，撤销窗口（5s）内
   /// 可无网络恢复；倒计时归零 / 点 ✕ / 页面卸载时才真正提交远端删除。
   final ValueNotifier<M3EUndoRequest?> _undoRequest = ValueNotifier(null);
@@ -234,6 +255,8 @@ class _PlaylistPageState extends State<PlaylistPage> {
     _headerCoverReady.dispose();
     _searchController.dispose();
     _searchFocusNode.dispose();
+    // 页面卸载必须放开底部 chrome 让位，避免后续页面播放器被全局开关藏掉。
+    _releaseChromeSuppression();
     // 宿主卸载时若撤销窗口未结算，M3EUndoPillHost 会先触发远端提交
     _undoRequest.dispose();
     super.dispose();
@@ -275,7 +298,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
   /// 列表晚约 300ms 出现没有可感知损失，动画却不再掉帧。
   /// 「永远不加载」不可能发生：[waitUntilEntrySettled] 有超时兜底。
   ///
-  /// 转场收敛后**还要让过底栏收起动画**（约 260ms，二级上报推迟到转场后才触发，
+  /// 转场收敛后**还要让过底栏收起动画**（约 500ms，二级上报推迟到转场后才触发，
   /// 见 [waitUntilBottomChromeSettled]）：否则列表首屏构建正好撞上收起动画
   /// （真机反馈卡顿）。
   Future<void> _startLoadingAfterEntry() async {
@@ -524,6 +547,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
       _searchController.clear();
       _invalidateDisplaySongs();
     });
+    _syncMultiSelectChromeSuppressed();
   }
 
   void _exitMultiSelectMode() {
@@ -531,6 +555,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
       _isMultiSelectMode = false;
       _selectedSongIds.clear();
     });
+    _syncMultiSelectChromeSuppressed();
   }
 
   void _toggleSongSelection(String songId) {
@@ -545,6 +570,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
         _selectedSongIds.add(songId);
       }
     });
+    _syncMultiSelectChromeSuppressed();
   }
 
   void _toggleSelectAll() {
@@ -652,6 +678,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
       _selectedSongIds.clear();
       _invalidateDisplaySongs();
     });
+    _syncMultiSelectChromeSuppressed();
 
     void commitDelete() {
       // 通知「我的收藏」刷新歌曲数
@@ -1283,8 +1310,19 @@ class _PlaylistPageState extends State<PlaylistPage> {
                 if (_error == null && _songsIncomplete)
                   _buildIncompleteBanner(colorScheme, textTheme),
                 if (_isMultiSelectMode)
-                  _buildMultiSelectBar(colorScheme, textTheme),
-                if (_orderSaving) const LinearProgressIndicator(),
+                  kTvBuild
+                      ? _buildMultiSelectBar(colorScheme, textTheme)
+                      : _buildMultiSelectTopBar(
+                          colorScheme,
+                          textTheme,
+                          displayPlaylist,
+                        ),
+                if (_orderSaving)
+                  const M3ELinearWavyProgressIndicator(
+                    height: 6,
+                    strokeWidth: 2,
+                    trackStrokeWidth: 2,
+                  ),
                 Expanded(
                   child: Stack(
                     children: [
@@ -1674,6 +1712,15 @@ class _PlaylistPageState extends State<PlaylistPage> {
               ),
                 // M3E 撤销条（延迟提交型删除的撤销窗口）
                 M3EUndoPillHost(request: _undoRequest),
+                // 多选态 Vibrant 悬浮工具栏（非 TV）：已选 N 首 + 全选 / 宿主
+                // 扩展动作（如私有批量下载）/ 删除 + 主操作「退出」；位置与
+                // 本地音乐文件夹多选同口径（左右 16、底 = 手势条净空 + 12）。
+                if (!kTvBuild && _isMultiSelectMode)
+                  _buildMultiSelectToolbar(
+                    colorScheme,
+                    textTheme,
+                    displayPlaylist,
+                  ),
               ],
             ),
           ),
@@ -2149,11 +2196,21 @@ class _PlaylistPageState extends State<PlaylistPage> {
     );
   }
 
-  /// 多选模式顶栏：关闭 / 已选 N 首 / 全选 / 删除
+  /// 多选模式顶栏（仅 TV）：控件 / 全选 / 宿主扩展动作 / 删除。
+  /// 遥控器不适合底部悬浮工具栏，TV 保留原顶栏路径；同一份扩展动作模型
+  /// [PlaylistPage.extraMultiSelectActions] 在非 TV 进 Vibrant 浮栏。
   Widget _buildMultiSelectBar(ColorScheme colorScheme, TextTheme textTheme) {
     final selectedCount = _selectedSongIds.length;
     final totalCount = _displaySongs.length;
     final allSelected = selectedCount == totalCount && totalCount > 0;
+    final extraActions =
+        PlaylistPage.extraMultiSelectActions?.call(
+          context,
+          colorScheme,
+          selectedCount,
+          _songs.where((s) => _selectedSongIds.contains(s.id)).toList(),
+        ) ??
+        const <M3EFloatingToolbarAction>[];
     return Container(
       decoration: BoxDecoration(
         color: colorScheme.surface,
@@ -2186,16 +2243,22 @@ class _PlaylistPageState extends State<PlaylistPage> {
               ),
               IconButton(
                 icon: Icon(allSelected ? Icons.deselect : Icons.select_all),
-                onPressed: _toggleSelectAll,
+                onPressed: totalCount == 0 ? null : _toggleSelectAll,
                 tooltip: allSelected ? '取消全选' : '全选',
               ),
               // 可选扩展：宿主注入的额外操作按钮（默认无）
-              ...?PlaylistPage.extraMultiSelectActions?.call(
-                context,
-                colorScheme,
-                selectedCount,
-                _songs.where((s) => _selectedSongIds.contains(s.id)).toList(),
-              ),
+              for (final action in extraActions)
+                IconButton(
+                  key: action.widgetKey,
+                  icon: Icon(action.icon),
+                  color: action.onPressed == null
+                      ? null
+                      : action.destructive
+                      ? colorScheme.error
+                      : colorScheme.primary,
+                  onPressed: action.onPressed,
+                  tooltip: action.tooltip,
+                ),
               if (widget.isUserCreated)
                 IconButton(
                   icon: Icon(
@@ -2204,6 +2267,101 @@ class _PlaylistPageState extends State<PlaylistPage> {
                   ),
                   onPressed: selectedCount > 0 ? _deleteSelectedSongs : null,
                   tooltip: '删除',
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 多选模式顶部导航条（非 TV）：退出 + 歌单名。批量动作全部交给底部
+  /// Vibrant 悬浮工具栏（[_buildMultiSelectToolbar]），顶栏只做身份与返回，
+  /// 不再挤一排动作按钮。
+  Widget _buildMultiSelectTopBar(
+    ColorScheme colorScheme,
+    TextTheme textTheme,
+    Playlist displayPlaylist,
+  ) {
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.xs,
+          vertical: AppSpacing.xs,
+        ),
+        child: Row(
+          children: [
+            IconButton(
+              icon: const Icon(Icons.close),
+              onPressed: _exitMultiSelectMode,
+              tooltip: '退出选择',
+            ),
+            Expanded(
+              child: Text(
+                displayPlaylist.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 多选态底部 Vibrant 悬浮工具栏（非 TV）：已选 N 首 + 全选 / 宿主扩展
+  /// 动作 / 删除 + 主操作「退出」。玻璃开时由 [M3EFloatingToolbar] 内部换
+  /// prism 玻璃胶囊与玻璃圆钮，不另写一套玻璃分支。
+  Widget _buildMultiSelectToolbar(
+    ColorScheme colorScheme,
+    TextTheme textTheme,
+    Playlist displayPlaylist,
+  ) {
+    final selectedCount = _selectedSongIds.length;
+    final totalCount = _displaySongs.length;
+    final allSelected = selectedCount == totalCount && totalCount > 0;
+    final extraActions =
+        PlaylistPage.extraMultiSelectActions?.call(
+          context,
+          colorScheme,
+          selectedCount,
+          _songs.where((s) => _selectedSongIds.contains(s.id)).toList(),
+        ) ??
+        const <M3EFloatingToolbarAction>[];
+    return Positioned(
+      left: AppSpacing.lg,
+      right: AppSpacing.lg,
+      bottom: MediaQuery.viewPaddingOf(context).bottom + AppSpacing.md,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: M3EFloatingToolbar(
+            semanticLabel: '${displayPlaylist.name}，已选 $selectedCount 首',
+            label: '已选 $selectedCount 首',
+            primaryLabel: '退出',
+            primaryIcon: Icons.close,
+            primaryTooltip: '退出选择',
+            primaryKey: const ValueKey('playlist-selection-exit'),
+            onPrimary: _exitMultiSelectMode,
+            actions: <M3EFloatingToolbarAction>[
+              M3EFloatingToolbarAction(
+                icon: allSelected ? Icons.deselect : Icons.select_all,
+                tooltip: allSelected ? '取消全选' : '全选',
+                widgetKey: const ValueKey('playlist-selection-select-all'),
+                onPressed: totalCount == 0 ? null : _toggleSelectAll,
+              ),
+              ...extraActions,
+              if (widget.isUserCreated)
+                M3EFloatingToolbarAction(
+                  icon: Icons.delete_outline,
+                  tooltip: '删除',
+                  destructive: true,
+                  widgetKey: const ValueKey('playlist-selection-delete'),
+                  onPressed: selectedCount > 0 ? _deleteSelectedSongs : null,
                 ),
             ],
           ),

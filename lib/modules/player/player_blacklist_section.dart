@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:m3e_core/m3e_core.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/utils/app_toast.dart';
@@ -333,11 +334,7 @@ class _SingerSelectorSheetState extends State<_SingerSelectorSheet> {
       title: Text(name),
       subtitle: present ? const Text('已拉黑，点击可取消') : null,
       trailing: _resolvingName == name
-          ? const SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
+          ? const M3ECircularProgressIndicator(size: 20, strokeWidth: 2)
           : Icon(
               present ? Icons.block : Icons.chevron_right,
               color: present ? colorScheme.primary : null,

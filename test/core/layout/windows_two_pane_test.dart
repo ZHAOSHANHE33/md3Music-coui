@@ -18,6 +18,51 @@ void main() {
     expect(await repo.getWindowsTwoPaneEnabled(), isTrue);
   });
 
+  group('resolvePaneGeometry.twoPaneBreakpointWidth（稳定断点宽）', () {
+    test('断点宽低于 1000 时单栏，几何仍按实际宽度铺满', () {
+      final g = resolvePaneGeometry(
+        width: 1050,
+        twoPaneBreakpointWidth: 953,
+        masterFraction: .5,
+      );
+      expect(g.twoPane, isFalse);
+      expect(g.masterWidth, 1050);
+      expect(g.detailWidth, 1050);
+    });
+
+    test('断点宽达标时双栏，几何仍用实际宽度', () {
+      final g = resolvePaneGeometry(
+        width: 1050,
+        twoPaneBreakpointWidth: 1000,
+        masterFraction: .5,
+      );
+      expect(g.twoPane, isTrue);
+      expect(g.masterWidth, 525);
+      expect(g.detailLeft, 541);
+      expect(g.detailWidth, 509);
+    });
+
+    test('不传断点宽时沿用实际宽度判定', () {
+      final wide = resolvePaneGeometry(width: 1050, masterFraction: .5);
+      expect(wide.twoPane, isTrue);
+      expect(wide.masterWidth, 525);
+      final narrow = resolvePaneGeometry(width: 960, masterFraction: .5);
+      expect(narrow.twoPane, isFalse);
+      expect(narrow.masterWidth, 960);
+    });
+
+    test('实际宽度不足以容纳两栏时，稳定断点达标也回落单栏', () {
+      final g = resolvePaneGeometry(
+        width: 400,
+        twoPaneBreakpointWidth: 1183,
+        masterFraction: .5,
+      );
+      expect(g.twoPane, isFalse);
+      expect(g.masterWidth, 400);
+      expect(g.detailWidth, 400);
+    });
+  });
+
   group('resolvePaneGeometry.forceTwoPane（TV 恒双栏的纯函数契约）', () {
     test('force 绕过 1000dp 断点：960dp 也出双栏', () {
       final g = resolvePaneGeometry(

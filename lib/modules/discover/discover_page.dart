@@ -19,9 +19,11 @@ import '../../core/layout/responsive_layout.dart';
 import '../../core/utils/artwork_url.dart';
 import '../../core/utils/reveal_label.dart';
 import '../../widgets/glass/glass_controls.dart';
+import '../../widgets/glass/glass_dialog.dart';
 import '../../widgets/glass/glass_sheet.dart';
 import '../../widgets/md3_pull_to_refresh.dart';
 import '../../widgets/m3e_container_transform.dart';
+import '../../widgets/m3e_floating_toolbar.dart';
 
 import '../../providers/kugou_provider.dart';
 import '../../providers/favorites_provider.dart';
@@ -68,6 +70,19 @@ const double _kActionTrailingGap = 6.0;
 
 /// 问候胶囊上浮/下潜的位移幅度（与 AppSpacing.sm 同值，8）。
 const double _kGreetingFloat = AppSpacing.sm;
+
+/// 拖动期间关闭 Scrollable 自带的触摸拖拽（主指针不能带滚页面），
+/// 但保留父级物理的边界与惯性模拟，供第二根手指的手动 ScrollPosition 拖拽使用。
+class _EditDragScrollPhysics extends ScrollPhysics {
+  const _EditDragScrollPhysics({super.parent});
+
+  @override
+  _EditDragScrollPhysics applyTo(ScrollPhysics? ancestor) =>
+      _EditDragScrollPhysics(parent: buildParent(ancestor));
+
+  @override
+  bool get allowUserScrolling => false;
+}
 
 class DiscoverPage extends StatefulWidget {
   const DiscoverPage({super.key});
@@ -284,6 +299,13 @@ class _DiscoverPageState extends State<DiscoverPage>
   /// Launcher 编辑态（长按模块或点页尾「编辑」进入）。
   bool _editing = false;
 
+  /// 是否由本页持有「底部 chrome 让位」开关（见 [kPrimaryChromeSuppressed]）：
+  /// 只复位自己置过的位，避免 dispose / 退出时误清别的页面持有者。
+  bool _holdsChromeSuppression = false;
+
+  /// 底部 Vibrant 悬浮工具栏「添加」按钮锚点：隐藏模块悬浮窗据此定位。
+  final GlobalKey _addButtonKey = GlobalKey();
+
   /// 隐藏模块的撤销条。
   final ValueNotifier<M3EUndoRequest?> _undoRequest = ValueNotifier(null);
 
@@ -344,6 +366,7 @@ class _DiscoverPageState extends State<DiscoverPage>
 
   @override
   void dispose() {
+    _releaseChromeSuppression();
     _greetingTimer?.cancel();
     _greetingProvider?.removeListener(_onGreetingNicknameChanged);
     _greetingNotePop.dispose();
@@ -620,6 +643,8 @@ class _DiscoverPageState extends State<DiscoverPage>
     // 卡片槽位数量跟随上游数据：没有对应卡片的槽位不进入网格，避免渲染空白整行
     // （测试里的 FakeKugou 无卡片数据，网格高度因此与改造前一致）。
     final cardCount = context.select<KugouProvider, int>((k) => k.discoverCards.length);
+    final baseScrollPhysics =
+        ScrollConfiguration.of(context).getScrollPhysics(context);
     // 加载中保留全部槽位（-1=不裁剪），让首帧能渲染骨架占位；数据到达后
     // loading 收起，再按实际卡片数裁剪掉没有数据的槽位。
     final cardsLoading =
@@ -650,8 +675,8 @@ class _DiscoverPageState extends State<DiscoverPage>
         title: '发现',
         tabId: 'discover',
         scrollController: _scrollController,
-        // 顶栏标题视觉左缘对齐内容首列：区块槽位/内边距合计 32。
-        titleSpacing: sideGutter + AppSpacing.lg * 2,
+        // 顶栏标题视觉左缘对齐内容首列：区块自带内边距 16。
+        titleSpacing: sideGutter + AppSpacing.lg,
         // 公开版偏好：无壁纸时顶部恒为不透明 surface（文字区稳定）；
         // 有壁纸时顶栏完全透明，壁纸透出与页面主体透明度上下一致
         opaque: true,
@@ -718,10 +743,11 @@ class _DiscoverPageState extends State<DiscoverPage>
               builder: (context, dragging, _) => CustomScrollView(
               key: _carouselAutoPlay.viewportKey,
               controller: _scrollController,
-              // 排序拖动/外形把手会话中禁掉用户拖拽滚动：避免拖模块带滚页面。
-              // Scrollable 在布局阶段据此收起拖拽识别器并取消进行中的 hold/drag；
-              // 网格自己的边缘自动滚动走 jumpTo，不依赖用户拖拽，照常工作。
-              physics: dragging ? const NeverScrollableScrollPhysics() : null,
+              // 排序拖动/外形把手会话中禁掉 Scrollable 自带拖拽，避免主指针带滚页面；
+              // 第二根手指由网格转成独立 ScrollPosition 拖拽，仍能正常滚动。
+              physics: dragging
+                  ? _EditDragScrollPhysics(parent: baseScrollPhysics)
+                  : baseScrollPhysics,
           slivers: [
             // 液态玻璃：顶栏浮在内容上（extendBodyBehindAppBar），
             // CustomScrollView 不会自动消费 padding，这里显式补顶栏高度，
@@ -742,6 +768,9 @@ class _DiscoverPageState extends State<DiscoverPage>
               onHide: _hideSectionWithUndo,
               onDragActiveChanged: (active) => _dragging.value = active,
               scrollController: _scrollController,
+              // 编辑态「添加」按钮已迁到页面底部 Vibrant 悬浮工具栏：锚点 key
+              // 由本页持有并传入，隐藏模块悬浮窗据此定位。
+              addButtonKey: _addButtonKey,
               // 只在「全部拉完仍一首都没有」时整页兜底；加载中（含三轮重试
               // 间隙）由骨架占位，不让错误态在重试间隙抢显示。
               status: _error != null && !_isLoading && !_hasAnySectionData
@@ -761,6 +790,52 @@ class _DiscoverPageState extends State<DiscoverPage>
           ),
         ),
         ),
+          // 编辑态底部 Vibrant 悬浮工具栏（非 TV）：主操作「完成」+ 添加 /
+          // 恢复默认 / 模块设置；期间底栏与播放条经 [kPrimaryChromeSuppressed]
+          // 让位。宽屏按 480 居中，与网页样机 / 其它浮层同宽。
+          if (!kTvBuild && _editing)
+            Positioned(
+              left: AppSpacing.lg,
+              right: AppSpacing.lg,
+              bottom: MediaQuery.viewPaddingOf(context).bottom + AppSpacing.md,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: M3EFloatingToolbar(
+                    semanticLabel: '编辑模式',
+                    label: '编辑模式',
+                    primaryLabel: '完成',
+                    primaryIcon: Icons.check,
+                    primaryKey: const ValueKey('discover-edit'),
+                    onPrimary: _exitEditing,
+                    actions: <M3EFloatingToolbarAction>[
+                      M3EFloatingToolbarAction(
+                        icon: Icons.add_circle_outline,
+                        tooltip: '添加',
+                        anchorKey: _addButtonKey,
+                        widgetKey: const ValueKey('discover-add-module'),
+                        onPressed: () =>
+                            _gridKey.currentState?.showAddModulePopover(),
+                      ),
+                      M3EFloatingToolbarAction(
+                        icon: Icons.restore,
+                        tooltip: '恢复默认',
+                        widgetKey: const ValueKey('discover-reset-default'),
+                        onPressed: () {
+                          _confirmResetToDefaults();
+                        },
+                      ),
+                      M3EFloatingToolbarAction(
+                        icon: Icons.tune,
+                        tooltip: '模块设置',
+                        widgetKey: const ValueKey('discover-manage'),
+                        onPressed: _showSectionEditor,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           M3EUndoPillHost(request: _undoRequest),
         ],
       ),
@@ -768,6 +843,25 @@ class _DiscoverPageState extends State<DiscoverPage>
     );
       },
     );
+  }
+
+  /// 编辑态「恢复默认」二次确认：重置会覆盖排序 / 显隐 / 尺寸档位 / 卡片形态，
+/// 不能一键误触；确认后才交给网格 State 落盘。
+  ///
+  /// 弹窗统一走 [showGlassConfirmDialog]：液态玻璃开启时自动换成 prism
+  /// 玻璃对话框（折射面板 + iOS 弹性入场 + 当前主题遮罩），关闭时保持
+  /// Material `AlertDialog`，与全站确认弹窗同一适配口径。
+  Future<void> _confirmResetToDefaults() async {
+    final confirmed = await showGlassConfirmDialog(
+      context: context,
+      title: '恢复默认布局？',
+      content:
+          '将把发现页的模块排序、显隐状态、尺寸档位和卡片样式全部恢复为默认设置，当前自定义布局会被覆盖。',
+      confirmText: '恢复默认',
+      filled: false,
+    );
+    if (confirmed != true || !mounted) return;
+    _gridKey.currentState?.resetToDefaults();
   }
 
   /// 进入 Launcher 编辑态：暂停轮播自动切换，屏蔽模块内交互。
@@ -783,6 +877,8 @@ class _DiscoverPageState extends State<DiscoverPage>
     if (_editing) return;
     setState(() => _editing = true);
     _carouselAutoPlay.setPaused(true);
+    // 底部 chrome（底栏 + 播放条）让位给 Vibrant 悬浮工具栏：走既有 500ms 收起通道。
+    _holdChromeSuppression();
   }
 
   /// 退出编辑态。
@@ -790,6 +886,19 @@ class _DiscoverPageState extends State<DiscoverPage>
     if (!_editing) return;
     setState(() => _editing = false);
     _carouselAutoPlay.setPaused(false);
+    _releaseChromeSuppression();
+  }
+
+  void _holdChromeSuppression() {
+    if (_holdsChromeSuppression) return;
+    _holdsChromeSuppression = true;
+    kPrimaryChromeSuppressed.value = true;
+  }
+
+  void _releaseChromeSuppression() {
+    if (!_holdsChromeSuppression) return;
+    _holdsChromeSuppression = false;
+    kPrimaryChromeSuppressed.value = false;
   }
 
   /// 隐藏模块并弹出撤销条；撤销恢复原配置。
@@ -1147,8 +1256,8 @@ class _DiscoverPageState extends State<DiscoverPage>
     return PersonalFmSection(
       coverShape: _sectionConfig.shapeOf(DiscoverSection.personalFm),
       coverRotation: _sectionConfig.rotationOf(DiscoverSection.personalFm),
-      // 全平台保留区块自带 16dp 内边距（叠加槽位 16dp 共 32dp）：
-      // 矩形网格按 32dp 页边距收进，让网格总宽度对齐 FM 卡片。
+      // FM 自带 16dp 内边距（槽位不再叠加）：矩形网格按同一 16dp 页边距收进，
+      // 网格总宽度与 FM 卡片视觉对齐。
       horizontalInset: 16,
     );
   }
@@ -1565,6 +1674,10 @@ class _DiscoverPageState extends State<DiscoverPage>
                 ? const SizedBox.shrink()
                 : _SectionBlock(
                     title: '概念新歌速递',
+                    // P2-1：概念新歌模块是发现页的「特别推荐」，标题前加一枚
+                    // tertiary 小图标作模块级强调（小元素用 tertiary，卡片壳
+                    // 仍沿用 P1-2 的 tertiaryContainer 配色）。
+                    leadingIcon: Icons.auto_awesome,
                     trailing: KeyedSubtree(
                       key: _conceptNewSongMoreKey,
                       child: cardUi
@@ -2946,15 +3059,21 @@ class _SectionBlock extends StatelessWidget {
     required this.title,
     required this.child,
     this.trailing,
+    this.leadingIcon,
   });
 
   final String title;
   final Widget child;
   final Widget? trailing;
 
+  /// 标题前的小强调图标（P2-1：目前仅「概念新歌速递」用 tertiary 的
+  /// auto_awesome；其余模块不传，保持标题行原样）。
+  final IconData? leadingIcon;
+
   @override
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme;
+    final icon = leadingIcon;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -2974,12 +3093,24 @@ class _SectionBlock extends StatelessWidget {
           ),
           child: Row(
             children: [
+              if (icon != null) ...[
+                Icon(
+                  icon,
+                  size: 20,
+                  color: Theme.of(context).colorScheme.tertiary,
+                ),
+                const Gap(AppSpacing.xs),
+              ],
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
                   child: Text(
                     title,
-                    style: tt.titleMedium?.copyWith(
+                    // 编辑式落点（P2-2）：模块大标题取 baseline headlineSmall
+                    // （24 / w600）；强调排版开启时主题已把 headlineSmall 切到
+                    // emphasized 档（wght 轴 500），这里只锁定 baseline 字重，
+                    // 不再额外叠 wght。
+                    style: tt.headlineSmall?.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
                     maxLines: 1,

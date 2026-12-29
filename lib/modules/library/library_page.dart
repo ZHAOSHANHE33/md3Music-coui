@@ -11,6 +11,7 @@ import '../../core/glass/glass_style.dart';
 import '../../core/platform_capabilities.dart';
 import '../../core/services/folder_picker_service.dart';
 import '../../core/theme/app_dimens.dart';
+import '../../core/theme/motion_constants.dart';
 import '../../core/layout/bottom_chrome_scope.dart';
 import '../../core/layout/glass_dock_raise.dart';
 import '../../core/layout/page_title_alignment.dart';
@@ -20,7 +21,6 @@ import '../../core/layout/tv_fab_focus_bridge.dart';
 import '../../core/remote/tv_sheet_focus.dart';
 import '../../core/utils/app_text_context_menu.dart';
 import '../../core/utils/app_toast.dart';
-import '../../core/utils/tab_snap_physics.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/local_favorites_provider.dart';
 import '../../widgets/tv_folder_picker_sheet.dart';
@@ -36,6 +36,7 @@ import '../../widgets/glass/glass_fab_menu.dart';
 import '../../widgets/glass/glass_sheet.dart';
 import '../../widgets/glass/glass_tab_bar.dart';
 import '../../widgets/glass_floating_header.dart';
+import '../../widgets/m3e_floating_toolbar.dart';
 import '../../widgets/scroll_aware_app_bar.dart';
 
 class LibraryPage extends StatefulWidget {
@@ -60,6 +61,10 @@ class _LibraryPageState extends State<LibraryPage>
 
   /// 文件夹页的多选状态：同上，顶栏与列表共享同一份真值。
   final FoldersToolbarController _foldersToolbar = FoldersToolbarController();
+
+  /// 当前是否由本页持有「底部 chrome 让位」开关（文件夹多选态让位给 Vibrant
+  /// 悬浮工具栏，见 [kPrimaryChromeSuppressed]）。
+  bool _holdsChromeSuppression = false;
 
   /// 收藏页的随机 / 定位 / 排序状态。
   ///
@@ -105,6 +110,8 @@ class _LibraryPageState extends State<LibraryPage>
     // 排序项恢复持久化偏好；顶栏按钮随 tab 切换/偏好变化重绘。
     _songsToolbar.load();
     _tabController.addListener(_onTabChangedForToolbar);
+    // 文件夹多选态：底栏 / 播放条让位给底部 Vibrant 悬浮工具栏（非 TV）。
+    _foldersToolbar.addListener(_syncFoldersChromeSuppressed);
     _searchFocusNode = FocusNode(
       // tv: 搜索框可被 dpad root 兜底选中，但选中后 framework 的文本编辑
       // shortcuts 会把方向键消费成光标移动（dpad 的「光标到边逃逸」被顶掉，
@@ -175,6 +182,8 @@ class _LibraryPageState extends State<LibraryPage>
     if (kTvBuild) TvFabFocusBridge.instance.unregister(_tvFabNode);
     _tabController.removeListener(_onTabChangedForToolbar);
     _tabController.dispose();
+    _foldersToolbar.removeListener(_syncFoldersChromeSuppressed);
+    _releaseChromeSuppression();
     _songsToolbar.dispose();
     _foldersToolbar.dispose();
     _favoritesToolbar.dispose();
@@ -272,17 +281,25 @@ class _LibraryPageState extends State<LibraryPage>
             ),
         ],
       ),
-      body: _buildBody(
-        context,
-        libraryProvider,
-        colorScheme,
-        textTheme,
-        isScanning: isScanning,
-        hasMusic: hasMusic,
-        isLandscape: isLandscape,
-        compactHeader: compactHeader,
-        glass: floats,
-        appBarTotalHeight: appBarTotalHeight,
+      body: Stack(
+        children: [
+          _buildBody(
+            context,
+            libraryProvider,
+            colorScheme,
+            textTheme,
+            isScanning: isScanning,
+            hasMusic: hasMusic,
+            isLandscape: isLandscape,
+            compactHeader: compactHeader,
+            glass: floats,
+            appBarTotalHeight: appBarTotalHeight,
+          ),
+          // 文件夹多选态：底部 Vibrant 悬浮工具栏（非 TV；区域固定、不随内容
+          // 滚动，宽屏按 480 居中）。顶栏那排多选动作同时收起（见
+          // [FoldersToolbarActions]）。
+          if (!kTvBuild) _buildFoldersSelectionToolbar(context),
+        ],
       ),
       floatingActionButton: isLandscape
           ? null
@@ -290,6 +307,55 @@ class _LibraryPageState extends State<LibraryPage>
               padding: EdgeInsets.only(right: sideGutter),
               child: _buildScanFAB(context, colorScheme),
             ),
+    );
+  }
+
+  /// 文件夹多选态的底部 Vibrant 悬浮工具栏：`已选 N 项` + 全选 / 移除所选
+  /// （error 语义）+ 主操作「退出」。期间底栏与播放条经
+  /// [kPrimaryChromeSuppressed] 让位，位置取手势条净空 + 12dp。
+  Widget _buildFoldersSelectionToolbar(BuildContext context) {
+    return Positioned(
+      left: AppSpacing.lg,
+      right: AppSpacing.lg,
+      bottom: MediaQuery.viewPaddingOf(context).bottom + AppSpacing.md,
+      child: ListenableBuilder(
+        listenable: _foldersToolbar,
+        builder: (BuildContext context, Widget? _) {
+          final FoldersToolbarController t = _foldersToolbar;
+          if (!t.selecting || _tabController.index != 3) {
+            return const SizedBox.shrink();
+          }
+          final bool all = t.allSelected;
+          return Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: M3EFloatingToolbar(
+                label: '已选 ${t.selectedCount} 项',
+                primaryLabel: '退出',
+                primaryIcon: Icons.close,
+                primaryTooltip: '退出多选',
+                primaryKey: const ValueKey('folders-selection-exit'),
+                onPrimary: t.removing ? null : t.clearSelection,
+                actions: <M3EFloatingToolbarAction>[
+                  M3EFloatingToolbarAction(
+                    icon: all ? Icons.deselect : Icons.select_all,
+                    tooltip: all ? '取消全选' : '全选',
+                    widgetKey: const ValueKey('folders-selection-select-all'),
+                    onPressed: t.removing ? null : t.toggleSelectAll,
+                  ),
+                  M3EFloatingToolbarAction(
+                    icon: Icons.delete_outline,
+                    tooltip: '移除所选文件夹索引',
+                    destructive: true,
+                    widgetKey: const ValueKey('folders-selection-remove'),
+                    onPressed: t.canRemove ? t.onRemoveSelected : null,
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -383,14 +449,19 @@ class _LibraryPageState extends State<LibraryPage>
   }) {
     // 空库时标题栏已有唯一扫描入口，宽屏 Row 与窄横屏 Column 都不再重复。
     final showCategoryScan = isLandscape && hasMusic;
+    // 库头部折叠走交互弹簧（P2-3）：kSpatialDefault（380 / 0.8）450ms。
+    // 系统减弱动态效果时直接落终态。
+    final bool reduceMotion = MediaQuery.disableAnimationsOf(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         // 可折叠 header：展开态 = 原 AppBar.bottom 内容（含外层 ContentWidth /
         // Padding），折叠态 = 高度归 0 的占位；用 AnimatedSize 做可中断过渡。
         AnimatedSize(
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeInOut,
+          duration: reduceMotion
+              ? Duration.zero
+              : M3ExpressiveMotion.kSpatialDefaultDuration,
+          curve: M3ExpressiveMotion.kSpatialDefaultCurve,
           clipBehavior: Clip.hardEdge,
           alignment: Alignment.topCenter,
           child: _headerCollapsed
@@ -525,7 +596,8 @@ class _LibraryPageState extends State<LibraryPage>
         final double topInset = MediaQuery.paddingOf(inner).top;
         return TabBarView(
           controller: _tabController,
-          physics: const TabSnapPhysics(),
+          // 一级横滑切底部 tab 优先，子分类改点顶部导航按钮选择。
+          physics: const NeverScrollableScrollPhysics(),
           children: [
             SongsPage(
               songs: libraryProvider.songs,
@@ -595,6 +667,24 @@ class _LibraryPageState extends State<LibraryPage>
   void _onTabChangedForToolbar() {
     if (!mounted) return;
     setState(() {});
+    // 切离「文件夹」页签时把底栏让位放开（多选态只在文件夹页签内成立）。
+    _syncFoldersChromeSuppressed();
+  }
+
+  /// 文件夹多选态 ↔ 底部 chrome 让位：仅非 TV、处于多选且停在「文件夹」页签
+  /// （index 3）时置位；退出 / 切页签 / 列表清空自动退出时复位。
+  void _syncFoldersChromeSuppressed() {
+    final bool want =
+        !kTvBuild && _foldersToolbar.selecting && _tabController.index == 3;
+    if (want == _holdsChromeSuppression) return;
+    _holdsChromeSuppression = want;
+    kPrimaryChromeSuppressed.value = want;
+  }
+
+  void _releaseChromeSuppression() {
+    if (!_holdsChromeSuppression) return;
+    _holdsChromeSuppression = false;
+    kPrimaryChromeSuppressed.value = false;
   }
 
   /// tv: 焦点离开搜索框即收起为图标，避免展开态常驻后遥控再次路过又弹键盘。

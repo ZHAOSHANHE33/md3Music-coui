@@ -1375,11 +1375,7 @@ class _ArtistDetailPageState extends State<ArtistDetailPage> {
                       BlacklistStatus.present;
               return AppIconButton(
                 icon: _isBlacklistToggling
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
+                    ? const M3ECircularProgressIndicator(size: 18, strokeWidth: 2)
                     : Icon(
                         present
                             ? Icons.visibility

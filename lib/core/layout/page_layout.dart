@@ -16,6 +16,11 @@ const double kTwoPaneForcedMinWidth = 300 + 16 + 496;
 
 /// 局部坐标下的双栏/单栏几何。竖直铰链两侧够宽时分栏，否则用较宽一侧。
 ///
+/// [twoPaneBreakpointWidth] 是双栏断点判定使用的稳定宽度（缺省 = [width]）；
+/// 实际左右栏几何仍按 [width] 计算。横屏 rail 避让会改变内容区实时宽度，
+/// 传入稳定宽度可避免「单栏详情 → 侧栏收起 → 内容变宽 → 切双栏 → 侧栏展开」
+/// 的反馈环。
+///
 /// [forceTwoPane] 为 true 时绕过 [usesTwoPane] 宽度断点恒出双栏（TV 构建：
 /// 焦点体系以双栏 master-detail 为前提，不随分辨率/DPI 自适应退化单栏）。
 /// 几何 clamp（master ≥300 / detail ≥496）不因 force 放宽——调用方
@@ -31,11 +36,18 @@ const double kTwoPaneForcedMinWidth = 300 + 16 + 496;
 resolvePaneGeometry({
   required double width,
   required double masterFraction,
+  double? twoPaneBreakpointWidth,
   bool twoPaneEnabled = true,
   bool forceTwoPane = false,
   List<Rect> verticalObstructions = const [],
 }) {
-  final wantsTwoPane = forceTwoPane || (twoPaneEnabled && usesTwoPane(width));
+  final breakpointWidth = twoPaneBreakpointWidth ?? width;
+  // 非强制双栏还要求当前实际宽度能容纳两栏：被不透明路由盖住的 offstage
+  // 子树在紧凑↔rail 切换当帧可能保留旧约束，不能拿稳定断点越过几何下限。
+  final wantsTwoPane = forceTwoPane ||
+      (twoPaneEnabled &&
+          usesTwoPane(breakpointWidth) &&
+          width >= kTwoPaneForcedMinWidth);
   for (final bounds in verticalObstructions) {
     if (bounds.left <= 0 || bounds.right >= width) continue;
     final rightWidth = width - bounds.right;

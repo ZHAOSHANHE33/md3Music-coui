@@ -94,7 +94,8 @@
         <!-- launcher alias 共用 MainActivity，运行时始终只启用一个，供用户切换桌面图标。 -->
         <!-- modern（原猫娘默认）/ legacy / minimal_red_note（zzzhhe999 投稿）/ ink_note /
              minimal_green_note（v6.6.1 起改作鲸鱼娘 B 方案；v6.6.3 起为纯白底版）/
-             whale_maid（COUI 凝光自制 · 鲸鱼娘 A 方案；v6.6.3 起为白底淡蓝圈，默认启用）多选一。
+             whale_maid（COUI 凝光自制 · 鲸鱼娘 A 方案；v6.6.3 起为白底淡蓝圈，默认启用）/
+             bars_m_dark、bars_m_light（上游 vzaoui 投稿）多选一。
              新增图标 = 这里加一段 alias + MainActivity 的 ICON_ALIASES 表加一条
              + drawable 三件套（见 ic_launcher_ink_note.xml 的层规范）。 -->
         <!-- 注：只有 activity-alias 才会被桌面当作独立入口，Icon 类无法运行时替换图标。
@@ -173,6 +174,30 @@
             android:enabled="true"
             android:exported="true"
             android:icon="@drawable/ic_launcher_whale_maid"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherBarsMDarkIcon"
+            android:targetActivity=".MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_bars_m_dark"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherBarsMLightIcon"
+            android:targetActivity=".MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_bars_m_light"
             android:label="@string/app_name">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

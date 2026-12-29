@@ -55,14 +55,14 @@ void main() {
 
     DiscoverSectionSize wideOf(DiscoverSection s) => s.defaultSize;
 
-    test('4 列网格：格宽 = (宽 - 左右 32*2 - 间距 12*3) / 4', () {
+    test('4 列网格：格宽 = (宽 - 左右 16*2 - 间距 12*3) / 4', () {
       const width = 400.0;
       final layout = computeDiscoverGridLayout(
         visible: visible,
         sizeOf: wideOf,
         width: width,
       );
-      final expectedCell = (width - 64 - 36) / 4;
+      final expectedCell = (width - 32 - 36) / 4;
       expect(layout.cell, closeTo(expectedCell, 1e-9));
       // FM 整行独占一带，不参与格子打包。
       expect(layout.bands.first.isFull, isTrue);
@@ -88,7 +88,7 @@ void main() {
 
     test('compact / wide / large 档位尺寸与首次适配不重叠', () {
       const width = 400.0;
-      final cell = (width - 64 - 36) / 4;
+      final cell = (width - 32 - 36) / 4;
       const sizes = {
         DiscoverSection.personalFm: DiscoverSectionSize.full,
         DiscoverSection.daily: DiscoverSectionSize.compact,
@@ -130,7 +130,7 @@ void main() {
 
     test('tall 竖 1×2 档位：宽 1 格、高 2 格，与邻居不重叠，行数/带高正确', () {
       const width = 400.0;
-      final cell = (width - 64 - 36) / 4;
+      final cell = (width - 32 - 36) / 4;
       const sizes = {
         DiscoverSection.daily: DiscoverSectionSize.tall,
         DiscoverSection.newSongs: DiscoverSectionSize.wide,

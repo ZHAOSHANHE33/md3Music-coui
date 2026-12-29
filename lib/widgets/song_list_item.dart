@@ -35,6 +35,7 @@ import '../providers/kugou_provider.dart';
 import '../providers/local_favorites_provider.dart';
 import '../providers/player_provider.dart';
 import 'add_to_playlist_dialog.dart';
+import 'm3e_heart_pop.dart';
 import 'menu_action_cell.dart';
 import 'play_next_flight.dart';
 import 'playing_spectrum_indicator.dart';
@@ -1027,29 +1028,12 @@ class SongListItem extends StatelessWidget {
     FavoritesProvider favoritesProvider,
     LocalFavoritesProvider localFavoritesProvider,
   ) {
-    return Semantics(
-      button: true,
-      label: isFavorited ? '取消收藏' : '收藏',
-      child: GestureDetector(
-        onTap: () => song.isOnline
-            ? favoritesProvider.toggleFavorite(song)
-            : localFavoritesProvider.toggleFavorite(song.id),
-        behavior: HitTestBehavior.opaque,
-        // 44×44 触控盒（行高由 52 封面决定，不放宽视觉图标，行不位移）
-        child: SizedBox(
-          width: 44,
-          height: 44,
-          child: Center(
-            child: Icon(
-              isFavorited ? Icons.favorite : Icons.favorite_border,
-              size: 18,
-              color: isFavorited
-                  ? colorScheme.error
-                  : colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-      ),
+    return _ListFavoriteButton(
+      song: song,
+      isFavorited: isFavorited,
+      colorScheme: colorScheme,
+      favoritesProvider: favoritesProvider,
+      localFavoritesProvider: localFavoritesProvider,
     );
   }
 
@@ -1199,6 +1183,71 @@ class _TappableSongMetaState extends State<_TappableSongMeta> {
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: widget.style,
+    );
+  }
+}
+
+/// 列表行尾的收藏爱心：与播放页同款配色（收藏 = error 红，未收藏 =
+/// onSurfaceVariant）+ 同款点按 pop 动效（[M3EHeartPop]：1.0 → 1.32 → 1.0，
+/// 390ms 空间弹簧）。状态放在本 State 里：点按先自增 popTick，再切换收藏集合。
+class _ListFavoriteButton extends StatefulWidget {
+  const _ListFavoriteButton({
+    required this.song,
+    required this.isFavorited,
+    required this.colorScheme,
+    required this.favoritesProvider,
+    required this.localFavoritesProvider,
+  });
+
+  final Song song;
+  final bool isFavorited;
+  final ColorScheme colorScheme;
+  final FavoritesProvider favoritesProvider;
+  final LocalFavoritesProvider localFavoritesProvider;
+
+  @override
+  State<_ListFavoriteButton> createState() => _ListFavoriteButtonState();
+}
+
+class _ListFavoriteButtonState extends State<_ListFavoriteButton> {
+  int _popTick = 0;
+
+  void _handleTap() {
+    setState(() => _popTick++);
+    final Song song = widget.song;
+    if (song.isOnline) {
+      widget.favoritesProvider.toggleFavorite(song);
+    } else {
+      widget.localFavoritesProvider.toggleFavorite(song.id);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isFavorited = widget.isFavorited;
+    final ColorScheme colorScheme = widget.colorScheme;
+    return Semantics(
+      button: true,
+      label: isFavorited ? '取消收藏' : '收藏',
+      child: GestureDetector(
+        onTap: _handleTap,
+        behavior: HitTestBehavior.opaque,
+        // 44×44 触控盒（行高由 52 封面决定，不放宽视觉图标，行不位移）
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: Center(
+            child: M3EHeartPop(
+              icon: isFavorited ? Icons.favorite : Icons.favorite_border,
+              color: isFavorited
+                  ? colorScheme.error
+                  : colorScheme.onSurfaceVariant,
+              popTick: _popTick,
+              size: 18,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
