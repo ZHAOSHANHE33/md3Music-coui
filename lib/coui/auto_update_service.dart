@@ -9,11 +9,15 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// 自更新服务：逻辑完整复用本地 GhReleaseBoost 项目。
+/// 自更新服务：逻辑对齐 Mei 的 UpdateRepository（GhReleaseBoost 系）。
 ///
-/// - 查 Release：GitHub API 优先，失败/限流退回 releases.atom + expanded_assets（不占 API 额度）
-/// - 结果缓存 10 分钟
-/// - 下载：多源测速排序 → 慢速自动换源 → Range 断点续传 → 大小 + SHA-256 校验
+/// - 镜像配置：远程拉取 `ZHAOSHANHE33/GhReleaseBoost` 的 mirrors.json（raw → jsDelivr
+///   → 已有镜像代理），6 小时刷新、版本不倒退、失败保留旧缓存，再失败用内置兜底列表
+/// - 查 Release：GitHub API 优先（ETag / 304、10 分钟缓存、手动强刷至少间隔 30 秒、
+///   403/429 解析额度重置时间给出提示）→ 网页 releases/latest 的 302 Location 取
+///   tag（不占 API 额度）→ Atom 兜底（支持预发布）→ 旧缓存兜底
+/// - 下载：多源并发测速按实测速率排序 → 8 秒窗口测速低于 12 KB/s 且有后备源时换源
+///   （保留已下字节）→ Range 断点续传 → 大小 + SHA-256 校验
 /// - 安装：检查未知来源权限 → 跳转授权 → FileProvider content:// 安装
 class AutoUpdateService {
   AutoUpdateService._();
@@ -24,22 +28,42 @@ class AutoUpdateService {
   static const String cacheKey = 'coui_update_cache_v1';
   static const String includePrereleaseKey = 'coui_update_include_prerelease';
   static const Duration cacheTtl = Duration(minutes: 10);
+  static const Duration forceMinInterval = Duration(seconds: 30);
   static const MethodChannel _channel =
       MethodChannel('com.md3music.md3music/coui_updater');
 
-  /// 与 GhReleaseBoost DownloadEngine.DEFAULT_MIRRORS 一致，官方直连始终兜底。
-  static const List<String> mirrors = [
-    'https://ghfast.top/',
-    'https://ghproxy.net/',
-    'https://gh-proxy.com/',
-    'https://github.moeyy.xyz/',
+  // ───────────────────────── 远程镜像配置 ─────────────────────────
+  static const String mirrorConfigRawUrl =
+      'https://raw.githubusercontent.com/ZHAOSHANHE33/GhReleaseBoost/main/mirrors.json';
+  static const String mirrorConfigJsDelivrUrl =
+      'https://cdn.jsdelivr.net/gh/ZHAOSHANHE33/GhReleaseBoost@main/mirrors.json';
+  static const Duration mirrorRefreshTtl = Duration(hours: 6);
+  static const String _mirrorConfigKey = 'coui_mirror_config_v1';
+  static const String _mirrorFetchedAtKey = 'coui_mirror_fetched_at';
+  static const String _mirrorVersionKey = 'coui_mirror_version';
+
+  /// 内置兜底镜像（与 Mei BUILTIN_MIRRORS 一致）：远程配置没拉到过时使用。
+  static const List<List<String>> _builtinMirrors = [
+    ['gh-proxy.com', 'https://gh-proxy.com/'],
+    ['ghproxy.net', 'https://ghproxy.net/'],
+    ['gh.catmak.name', 'https://gh.catmak.name/'],
+    ['ghproxy.xzhouqd.com', 'https://ghproxy.xzhouqd.com/'],
+    ['hub.ddayh.com', 'https://hub.ddayh.com/'],
+    ['gh.idayer.com', 'https://gh.idayer.com/'],
   ];
 
-  static const int _probeBytes = 48 * 1024;
-  static const int _probeTimeoutMs = 6000;
+  static Future<void>? _mirrorRefreshFuture;
 
-  static String get releasesUrl =>
-      'https://api.github.com/repos/$owner/$repo/releases?per_page=30';
+  static const int _probeBytes = 48 * 1024;
+  static const int _minProbeBytes = 8 * 1024;
+  static const Duration _probeTimeout = Duration(seconds: 6);
+  static const Duration _probeOverallTimeout = Duration(seconds: 8);
+  static const Duration _speedWindow = Duration(seconds: 8);
+  static const int _minSpeedBps = 12 * 1024;
+  static const Duration _downloadConnectTimeout = Duration(seconds: 20);
+  static const Duration _downloadResponseTimeout = Duration(seconds: 15);
+  static const Duration _downloadIdleTimeout = Duration(seconds: 20);
+
   static String get repoPageUrl => 'https://github.com/$owner/$repo';
 
   /// 是否检查预发布版（开关持久化）。
@@ -53,61 +77,363 @@ class AutoUpdateService {
     await prefs.setBool(includePrereleaseKey, value);
   }
 
+  // ───────────────────────── 镜像配置读取/刷新 ─────────────────────────
+
+  static List<_Mirror> _parseMirrorConfig(String raw) {
+    try {
+      final obj = jsonDecode(raw);
+      if (obj is! Map) return const [];
+      final list = obj['mirrors'];
+      if (list is! List) return const [];
+      final out = <_Mirror>[];
+      for (final item in list) {
+        if (item is! Map) continue;
+        var prefix = item['prefix']?.toString().trim() ?? '';
+        final label = item['label']?.toString().trim() ?? '';
+        if (prefix.length <= 8 ||
+            !(prefix.startsWith('https://') || prefix.startsWith('http://'))) {
+          continue;
+        }
+        if (!prefix.endsWith('/')) prefix = '$prefix/';
+        var host = prefix;
+        if (host.startsWith('https://')) host = host.substring(8);
+        if (host.startsWith('http://')) host = host.substring(7);
+        final slash = host.indexOf('/');
+        if (slash >= 0) host = host.substring(0, slash);
+        out.add(_Mirror(label.isEmpty ? host : label, prefix));
+      }
+      return out;
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static int _mirrorVersionOf(String raw) {
+    try {
+      final obj = jsonDecode(raw);
+      if (obj is Map) return (obj['version'] as num?)?.toInt() ?? 0;
+    } catch (_) {}
+    return 0;
+  }
+
+  /// 当前生效的镜像列表：优先用远程 mirrors.json 的本地缓存，没有缓存/解析失败时用内置兜底。
+  static Future<List<_Mirror>> _loadMirrors() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_mirrorConfigKey);
+      if (raw != null && raw.isNotEmpty) {
+        final parsed = _parseMirrorConfig(raw);
+        if (parsed.isNotEmpty) return parsed;
+      }
+    } catch (_) {}
+    return [for (final m in _builtinMirrors) _Mirror(m[0], m[1])];
+  }
+
+  /// 异步刷新远程镜像列表：6 小时内不重复请求；全部源失败也记下时间，
+  /// 避免每次检查更新都白等几个超时。顺序同 GhReleaseBoost：raw → jsDelivr → 已有镜像代理 raw。
+  static Future<void> refreshMirrorsIfStale({bool force = false}) {
+    final running = _mirrorRefreshFuture;
+    if (running != null) return running;
+    final task = _doRefreshMirrors(force: force);
+    _mirrorRefreshFuture = task;
+    unawaited(task.whenComplete(() {
+      if (identical(_mirrorRefreshFuture, task)) _mirrorRefreshFuture = null;
+    }));
+    return task;
+  }
+
+  static Future<void> _doRefreshMirrors({required bool force}) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final last = prefs.getInt(_mirrorFetchedAtKey) ?? 0;
+      if (!force &&
+          last > 0 &&
+          now - last < mirrorRefreshTtl.inMilliseconds) {
+        return;
+      }
+      final cachedVersion = prefs.getInt(_mirrorVersionKey) ?? 0;
+      final current = await _loadMirrors();
+      final urls = <String>[
+        mirrorConfigRawUrl,
+        mirrorConfigJsDelivrUrl,
+        for (final m in current.take(2)) '${m.prefix}$mirrorConfigRawUrl',
+      ];
+      for (final url in urls) {
+        final raw = await _httpGetText(url, timeout: const Duration(seconds: 5));
+        if (raw == null || raw.trim().isEmpty) continue;
+        final parsed = _parseMirrorConfig(raw);
+        if (parsed.isEmpty) continue;
+        final version = _mirrorVersionOf(raw);
+        if (version > 0 && version < cachedVersion) break;
+        await prefs.setString(
+          _mirrorConfigKey,
+          jsonEncode({
+            'version': version,
+            'fetchedAt': DateTime.now().toUtc().toIso8601String(),
+            'mirrors': [
+              for (final m in parsed) {'label': m.label, 'prefix': m.prefix},
+            ],
+          }),
+        );
+        if (version > cachedVersion) {
+          await prefs.setInt(_mirrorVersionKey, version);
+        }
+        break;
+      }
+      await prefs.setInt(_mirrorFetchedAtKey, DateTime.now().millisecondsSinceEpoch);
+    } catch (_) {}
+  }
+
+  static Future<String?> _httpGetText(
+    String url, {
+    required Duration timeout,
+    Map<String, String>? headers,
+  }) async {
+    final client = HttpClient()..connectionTimeout = timeout;
+    try {
+      final req = await client.getUrl(Uri.parse(url));
+      req.headers.set('User-Agent', 'MD3Music-COUI-Updater');
+      headers?.forEach((k, v) => req.headers.set(k, v));
+      final resp = await req.close().timeout(timeout);
+      if (resp.statusCode != 200) return null;
+      final buf = BytesBuilder();
+      await for (final chunk in resp.timeout(timeout)) {
+        buf.add(chunk);
+        if (buf.length > 512 * 1024) break;
+      }
+      return utf8.decode(buf.takeBytes(), allowMalformed: true);
+    } catch (_) {
+      return null;
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  // ───────────────────────── 查询最新版本 ─────────────────────────
+
   /// 查最新 Release 及其 APK 资产；includePrerelease 控制是否纳入预发布版。
   static Future<UpdateRelease?> checkLatest({
     bool force = false,
     bool? includePrerelease,
   }) async {
     final pre = includePrerelease ?? await getIncludePrerelease();
-    if (!force) {
-      final cached = await _readCache();
-      if (cached != null && (pre || !cached.prerelease)) return cached;
-    }
-    // API 与 Atom 并行竞速：API 被限流/超时的时候不必干等它，Atom 先回来就用 Atom。
-    final apiFuture = _fetchFromApi();
-    final atomFuture = _fetchFromAtom();
-    List<UpdateRelease>? apiList;
-    List<UpdateRelease>? atomList;
-    final completer = Completer<List<UpdateRelease>?>();
-    var settled = 0;
-    void settle() {
-      settled++;
-      final List<UpdateRelease>? pick =
-          (apiList != null && apiList!.isNotEmpty)
-              ? apiList
-              : (atomList != null && atomList!.isNotEmpty ? atomList : null);
-      if (pick != null && !completer.isCompleted) {
-        completer.complete(pick);
-      } else if (settled == 2 && !completer.isCompleted) {
-        completer.complete(null);
+    // 后台刷新镜像配置，不阻塞检查更新（下一次请求就用新列表）。
+    unawaited(refreshMirrorsIfStale());
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final cache = await _readCacheEntry();
+    final bool cacheCompatible = cache != null && (pre || !cache.release.prerelease);
+    if (cacheCompatible && cache != null) {
+      final age = now - cache.fetchedAt;
+      // 10 分钟内一律用缓存；点「重新检查」也至少间隔 30 秒，避免连点耗光额度。
+      if (age >= 0 &&
+          (force
+              ? age < forceMinInterval.inMilliseconds
+              : age < cacheTtl.inMilliseconds)) {
+        return cache.release;
       }
     }
 
-    apiFuture.then((v) {
-      apiList = v;
-      settle();
-    }, onError: (_) => settle());
-    atomFuture.then((v) {
-      atomList = v;
-      settle();
-    }, onError: (_) => settle());
-    final List<UpdateRelease>? raced = await completer.future
-        .timeout(const Duration(seconds: 14), onTimeout: () => null);
-    final bool usedApi = raced != null && identical(raced, apiList);
-    final list = raced ?? <UpdateRelease>[];
-    if (list.isEmpty) {
-      final stale = await _readCache(ignoreTtl: true);
-      if (stale != null && (pre || !stale.prerelease)) return stale;
-      throw const UpdateException('无法获取更新信息，请检查网络');
+    String? apiError;
+    final api = await _fetchFromApi(
+      pre: pre,
+      etag: (cacheCompatible && cache != null) ? cache.etag : '',
+    );
+    switch (api.kind) {
+      case _ApiKind.ok:
+        final release = api.release!;
+        await _writeCache(release, etag: api.etag, usedApi: true);
+        return release;
+      case _ApiKind.notModified:
+        if (cacheCompatible && cache != null) {
+          await _writeCache(cache.release, etag: cache.etag, usedApi: cache.usedApi);
+          return cache.release;
+        }
+        break;
+      case _ApiKind.failed:
+        apiError = api.message;
+        break;
     }
-    final latest = pre
-        ? list.first
-        : list.firstWhere(
-            (r) => !r.prerelease,
-            orElse: () => list.first,
-          );
-    await _writeCache(latest, usedApi: usedApi);
-    return latest;
+
+    // 接口不可用（额度用完、超时、被墙）时改走网页跳转：读 releases/latest 的 302
+    // Location 拿 tag，这条请求打的是 github.com 页面而不是 API，不占那 60 次额度。
+    // 预发布版只在 API / Atom 里能区分出来，所以该模式下跳过这条兜底。
+    if (!pre) {
+      final fromTag = await _fetchLatestTag();
+      if (fromTag != null) return fromTag;
+    }
+
+    // Atom 兜底（不占 API 额度，且支持预发布）。
+    final atomList = await _fetchFromAtom();
+    if (atomList.isNotEmpty) {
+      final latest = pre
+          ? atomList.first
+          : atomList.firstWhere(
+              (r) => !r.prerelease,
+              orElse: () => atomList.first,
+            );
+      if (latest.bestApk != null) {
+        await _writeCache(latest, etag: '', usedApi: false);
+        return latest;
+      }
+    }
+
+    // 查询失败但有缓存时退回缓存，至少让用户看到上次的结果。
+    if (cache != null && (pre || !cache.release.prerelease)) return cache.release;
+    throw UpdateException(
+      (apiError != null && apiError.isNotEmpty)
+          ? apiError
+          : '检查更新失败，请检查网络',
+    );
+  }
+
+  static Future<_ApiResult> _fetchFromApi({
+    required bool pre,
+    required String etag,
+  }) async {
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 10);
+    try {
+      final uri = Uri.parse(pre
+          ? 'https://api.github.com/repos/$owner/$repo/releases?per_page=30'
+          : 'https://api.github.com/repos/$owner/$repo/releases/latest');
+      final req = await client.getUrl(uri);
+      req.headers.set('Accept', 'application/vnd.github+json');
+      req.headers.set('X-GitHub-Api-Version', '2022-11-28');
+      req.headers.set('User-Agent', 'MD3Music-COUI-Updater');
+      if (etag.isNotEmpty) req.headers.set(HttpHeaders.ifNoneMatchHeader, etag);
+      final resp = await req.close().timeout(const Duration(seconds: 10));
+      final status = resp.statusCode;
+      final body = await utf8.decoder
+          .bind(resp)
+          .join()
+          .timeout(const Duration(seconds: 10));
+      if (status == 304) return const _ApiResult.notModified();
+      if (status == 200) {
+        final dynamic decoded = jsonDecode(body);
+        final List<dynamic> list = decoded is List ? decoded : [decoded];
+        final releases = list
+            .whereType<Map<String, dynamic>>()
+            .map(_parseApiRelease)
+            .whereType<UpdateRelease>()
+            .toList();
+        if (releases.isEmpty) {
+          return const _ApiResult.failed('还没有发布可用的版本');
+        }
+        final latest = pre
+            ? releases.first
+            : releases.firstWhere(
+                (r) => !r.prerelease,
+                orElse: () => releases.first,
+              );
+        if (latest.bestApk == null) {
+          return const _ApiResult.failed('最新版本里没有可安装的 APK');
+        }
+        return _ApiResult.ok(latest, resp.headers.value('etag') ?? etag);
+      }
+      if (status == 403 || status == 429) {
+        return _ApiResult.failed(_describeRateLimit(resp, status));
+      }
+      if (status == 404) return const _ApiResult.failed('还没有发布可用的版本');
+      return _ApiResult.failed('检查更新失败（HTTP $status）');
+    } on TimeoutException {
+      return const _ApiResult.failed('连接 GitHub 超时，请检查网络后重试');
+    } catch (_) {
+      return const _ApiResult.failed('无法获取更新信息，请检查网络');
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  /// 把 HTTP 403/429 翻译成用户能照着做的提示（额度按出口 IP 算）。
+  static String _describeRateLimit(HttpClientResponse resp, int status) {
+    final resetSeconds =
+        int.tryParse(resp.headers.value('x-ratelimit-reset') ?? '');
+    final remaining = resp.headers.value('x-ratelimit-remaining');
+    if (resetSeconds != null || remaining == '0') {
+      final resetMs = (resetSeconds ?? 0) * 1000;
+      final nowMs = DateTime.now().millisecondsSinceEpoch;
+      if (resetMs > nowMs) {
+        final local = DateTime.fromMillisecondsSinceEpoch(resetMs);
+        final hh = local.hour.toString().padLeft(2, '0');
+        final mm = local.minute.toString().padLeft(2, '0');
+        return 'GitHub 接口额度已用完（未登录 60 次/小时，同一网络下的设备共用），'
+            '$hh:$mm 后可重试，也可以直接打开下载页';
+      }
+      return 'GitHub 接口额度刚刚恢复，请再试一次';
+    }
+    return 'GitHub 暂时拒绝了请求（HTTP $status），换网络或稍后再试';
+  }
+
+  static Future<String?> _resolveLatestTag(String url) async {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
+    try {
+      final req = await client.getUrl(Uri.parse(url));
+      req.headers.set('User-Agent', 'MD3Music-COUI-Updater');
+      // 不跟随重定向：只读 302 的 Location 里的 tag。
+      req.followRedirects = false;
+      final resp = await req.close().timeout(const Duration(seconds: 6));
+      final loc = resp.headers.value(HttpHeaders.locationHeader) ?? '';
+      final m = RegExp(r'''/releases/tag/([^/?#\s"']+)''').firstMatch(loc);
+      if (m == null) return null;
+      final rawTag = m.group(1) ?? '';
+      if (rawTag.isEmpty) return null;
+      try {
+        return Uri.decodeComponent(rawTag);
+      } catch (_) {
+        return rawTag;
+      }
+    } catch (_) {
+      return null;
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  /// 网页跳转兜底：`releases/latest` 会 302 到 `/releases/tag/<tag>`，从 Location 抓 tag。
+  /// 镜像会返回相对路径（`/https://github.com/.../releases/tag/v1.2.3`），所以只用正则
+  /// 匹配 `/releases/tag/` 之后的一段，不依赖完整 URL 形状。
+  static Future<UpdateRelease?> _fetchLatestTag() async {
+    final webUrl = 'https://github.com/$owner/$repo/releases/latest';
+    List<_Mirror> mirrors = const [];
+    try {
+      mirrors = await _loadMirrors();
+    } catch (_) {}
+    final candidates = <String>[
+      webUrl,
+      for (final m in mirrors.take(6)) '${m.prefix}$webUrl',
+    ];
+    for (final url in candidates) {
+      final tag = await _resolveLatestTag(url);
+      if (tag == null || tag.isEmpty) continue;
+      final pre = RegExp(r'-(rc|beta|alpha|pre)', caseSensitive: false).hasMatch(tag);
+      if (pre) continue;
+      final cached = await _readCacheEntry(ignoreTtl: true);
+      final _CachedRelease? matched =
+          (cached != null && cached.release.tag == tag) ? cached : null;
+      final version = _stripV(tag);
+      if (version.isEmpty) continue;
+      return UpdateRelease(
+        tag: tag,
+        version: version,
+        title: matched != null ? matched.release.title : 'MD3Music $version',
+        notes: matched != null ? matched.release.notes : '',
+        pageUrl: 'https://github.com/$owner/$repo/releases/tag/${Uri.encodeComponent(tag)}',
+        prerelease: false,
+        assets: [
+          UpdateAsset(
+            name: preferredAsset,
+            size: 0,
+            downloadUrl:
+                'https://github.com/$owner/$repo/releases/download/${Uri.encodeComponent(tag)}/$preferredAsset',
+            digest: '',
+            sizeExact: false,
+          ),
+        ],
+        build: matched != null ? matched.release.build : 0,
+      );
+    }
+    return null;
   }
 
   static String _stripV(String s) {
@@ -242,7 +568,8 @@ class AutoUpdateService {
     final part = File('${dest.path}.part');
     final expectedSize = asset.size;
     final bool sizeExact = asset.sizeExact && expectedSize > 0;
-    String? digest = asset.digest;
+    String? digest =
+        asset.digest.trim().isEmpty ? null : asset.digest.trim();
 
     if (_isComplete(dest, expectedSize, digest, sizeExact: sizeExact)) {
       final n = dest.lengthSync();
@@ -256,12 +583,14 @@ class AutoUpdateService {
       return dest;
     }
 
+    try {
+      await refreshMirrorsIfStale().timeout(const Duration(seconds: 8));
+    } catch (_) {}
+    final mirrors = await _loadMirrors();
+    final path = asset.downloadUrl.replaceFirst(RegExp(r'^https?://'), '');
     final sources = <_DownloadSource>[
-      _DownloadSource('官方直连', asset.downloadUrl),
-      for (final mirror in mirrors)
-        _DownloadSource(
-            mirror.replaceFirst('https://', '').replaceFirst('/', ''),
-            '$mirror${asset.downloadUrl.replaceFirst(RegExp(r'^https?://'), '')}'),
+      for (final m in mirrors) _DownloadSource(m.label, '${m.prefix}$path'),
+      _DownloadSource('直连 GitHub', asset.downloadUrl),
     ];
     onProgress?.call(
       part.existsSync() ? part.lengthSync() : 0,
@@ -274,33 +603,47 @@ class AutoUpdateService {
 
     for (var i = 0; i < ranked.length; i++) {
       final source = ranked[i];
-      try {
-        await _downloadFrom(
-            source, part, expectedSize, sizeExact, onProgress);
+      final hasFallback = i + 1 < ranked.length;
+      final result = await _trySource(
+        source,
+        part,
+        expectedSize: sizeExact ? expectedSize : 0,
+        hasFallback: hasFallback,
+        onProgress: onProgress,
+      );
+      if (result.ok) {
         final got = part.existsSync() ? part.lengthSync() : 0;
         if (sizeExact && got != expectedSize) {
           part.deleteSync();
           lastError = '${source.label} 下载不完整（$got / $expectedSize 字节）';
+          if (hasFallback) {
+            onProgress?.call(0, expectedSize, 0, '切换下载线路…');
+          }
           continue;
         }
-        digest ??= await _fetchDigest(asset);
-        if (digest != null &&
-            digest!.isNotEmpty &&
-            !_sha256Matches(part, digest!)) {
+        try {
+          digest ??= await _fetchDigest(asset);
+        } catch (_) {}
+        if (digest != null && digest.isNotEmpty && !_sha256Matches(part, digest)) {
           part.deleteSync();
           lastError = '${source.label} 校验失败，已切换线路重试';
+          if (hasFallback) {
+            onProgress?.call(0, expectedSize, 0, '切换下载线路…');
+          }
           continue;
         }
         _finishPart(part, dest);
         onProgress?.call(got, got, 0, source.label);
         return dest;
-      } catch (e) {
-        lastError =
-            '${source.label} 失败：${e.toString().replaceFirst('Exception: ', '')}';
-        if (i + 1 < ranked.length) {
-          onProgress?.call(0, expectedSize, 0, '切换下载线路…');
-        }
-        continue;
+      }
+      lastError = '${source.label}：${result.reason ?? '下载失败'}';
+      if (hasFallback) {
+        onProgress?.call(
+          part.existsSync() ? part.lengthSync() : 0,
+          expectedSize,
+          0,
+          '切换下载线路…',
+        );
       }
     }
     throw UpdateException(lastError);
@@ -335,34 +678,6 @@ class AutoUpdateService {
   }
 
   // ───────────────────────── GitHub API / Atom ─────────────────────────
-
-  static Future<List<UpdateRelease>?> _fetchFromApi() async {
-    final client = HttpClient();
-    client.connectionTimeout = const Duration(seconds: 15);
-    try {
-      final req = await client.getUrl(Uri.parse(releasesUrl));
-      req.headers.set('Accept', 'application/vnd.github+json');
-      req.headers.set('X-GitHub-Api-Version', '2022-11-28');
-      req.headers.set('User-Agent', 'MD3Music-COUI-Updater');
-      final resp = await req.close().timeout(const Duration(seconds: 8));
-      final body = await utf8.decoder
-          .bind(resp)
-          .join()
-          .timeout(const Duration(seconds: 8));
-      if (resp.statusCode != 200) return null;
-      final arr = jsonDecode(body) as List<dynamic>;
-      return arr
-          .whereType<Map<String, dynamic>>()
-          .map(_parseApiRelease)
-          .where((r) => r != null)
-          .cast<UpdateRelease>()
-          .toList();
-    } catch (_) {
-      return null;
-    } finally {
-      client.close(force: true);
-    }
-  }
 
   static UpdateRelease? _parseApiRelease(Map<String, dynamic> o) {
     final tag = o['tag_name']?.toString().trim();
@@ -538,7 +853,7 @@ class AutoUpdateService {
 
   // ───────────────────────── 缓存 ─────────────────────────
 
-  static Future<UpdateRelease?> _readCache({bool ignoreTtl = false}) async {
+  static Future<_CachedRelease?> _readCacheEntry({bool ignoreTtl = false}) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(cacheKey);
@@ -550,18 +865,29 @@ class AutoUpdateService {
         return null;
       }
       final rel = _parseApiRelease((obj['release'] as Map<String, dynamic>));
-      return rel;
+      if (rel == null) return null;
+      return _CachedRelease(
+        release: rel,
+        fetchedAt: ts,
+        etag: obj['etag']?.toString() ?? '',
+        usedApi: obj['usedApi'] as bool? ?? false,
+      );
     } catch (_) {
       return null;
     }
   }
 
-  static Future<void> _writeCache(UpdateRelease rel, {required bool usedApi}) async {
+  static Future<void> _writeCache(
+    UpdateRelease rel, {
+    required String etag,
+    required bool usedApi,
+  }) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(cacheKey, jsonEncode({
         'fetchedAt': DateTime.now().millisecondsSinceEpoch,
         'usedApi': usedApi,
+        'etag': etag,
         'release': {
           'tag_name': rel.tag,
           'name': rel.title,
@@ -584,111 +910,77 @@ class AutoUpdateService {
 
   // ───────────────────────── 下载引擎 ─────────────────────────
 
-  /// 并行探测各线路首包速度：总预算 1.6s，超时未回的线路排到最后兜底。
-  ///
-  /// 与 GhReleaseBoost（OkHttp 6s connect/read，等全部完成才排序）相比：
-  /// 这里单源 1.2s 连接 + 900ms 读超时，整体最多等 [_probeBudget] 就开下，
-  /// 不会因为某条死镜像把「正在测试下载线路…」拖到十几秒。
-  static const Duration _probeBudget = Duration(milliseconds: 1600);
-
+  /// 并发探测各源实际吞吐，按实测速率从高到低排序；探测失败的排到最后
+  /// （仍会尝试，可能只是瞬时抖动）。单源最多等 [_probeTimeout]，读满
+  /// [_probeBytes] 或读到流结束为止，读到的不足 [_minProbeBytes] 视为死源。
   static Future<List<_DownloadSource>> _rankSources(
       List<_DownloadSource> sources) async {
-    final results = <(_DownloadSource, int)>[];
-    final done = Completer<void>();
-    var pending = sources.length;
-    void onOne((_DownloadSource, int)? r) {
-      if (r != null) results.add(r);
-      pending--;
-      if (pending <= 0 && !done.isCompleted) done.complete();
+    final bpsList = await Future.wait(sources.map((s) => _probeSource(s)
+        .timeout(_probeOverallTimeout, onTimeout: () => 0)));
+    final probed = <_ProbedSource>[];
+    for (var i = 0; i < sources.length; i++) {
+      probed.add(_ProbedSource(sources[i], bpsList[i]));
     }
-
-    for (final s in sources) {
-      _probeSource(s).then(onOne, onError: (_) => onOne(null));
-    }
-    await Future.any([
-      done.future,
-      Future<void>.delayed(_probeBudget),
-    ]);
-    if (results.isEmpty) return sources;
-    results.sort((a, b) => b.$2.compareTo(a.$2));
-    final ranked = results.map((e) => e.$1).toList();
-    for (final s in sources) {
-      if (!ranked.contains(s)) ranked.add(s);
-    }
-    return ranked;
+    probed.sort((a, b) => b.bps.compareTo(a.bps));
+    return [for (final e in probed) e.source];
   }
 
-  static Future<(_DownloadSource, int)?> _probeSource(_DownloadSource s) {
-    final client = HttpClient()
-      ..connectionTimeout = const Duration(milliseconds: 1200);
-    final sw = Stopwatch()..start();
-    Future<(_DownloadSource, int)?> run() async {
-      try {
-        final req = await client.getUrl(Uri.parse(s.url));
-        req.headers.set('Range', 'bytes=0-${_probeBytes - 1}');
-        req.headers.set('User-Agent', 'MD3Music-COUI-Updater');
-        final resp =
-            await req.close().timeout(const Duration(milliseconds: 1300));
-        if (resp.statusCode != 200 && resp.statusCode != 206) return null;
-        final buf = BytesBuilder();
-        await for (final chunk
-            in resp.timeout(const Duration(milliseconds: 900))) {
-          buf.add(chunk);
-          if (buf.length >= _probeBytes) break;
-        }
-        final data = buf.takeBytes();
-        if (data.length < 1024) return null;
-        return (s, (data.length * 1000) ~/ (sw.elapsedMilliseconds + 1));
-      } catch (_) {
-        return null;
-      } finally {
-        sw.stop();
-        client.close(force: true);
+  static Future<int> _probeSource(_DownloadSource s) async {
+    final client = HttpClient()..connectionTimeout = _probeTimeout;
+    try {
+      final req = await client.getUrl(Uri.parse(s.url));
+      req.headers.set('User-Agent', 'MD3Music-COUI-Updater');
+      req.headers.set(HttpHeaders.rangeHeader, 'bytes=0-${_probeBytes - 1}');
+      final resp = await req.close().timeout(_probeTimeout);
+      if (resp.statusCode != 200 && resp.statusCode != 206) return 0;
+      final sw = Stopwatch()..start();
+      final buf = BytesBuilder();
+      await for (final chunk in resp.timeout(_probeTimeout)) {
+        buf.add(chunk);
+        if (buf.length >= _probeBytes) break;
       }
-    }
-
-    return run().timeout(_probeBudget, onTimeout: () {
+      sw.stop();
+      final got = buf.length;
+      if (got < _minProbeBytes) return 0;
+      final ms = sw.elapsedMilliseconds < 1 ? 1 : sw.elapsedMilliseconds;
+      return (got * 1000) ~/ ms;
+    } catch (_) {
+      return 0;
+    } finally {
       client.close(force: true);
-      return null;
-    });
+    }
   }
 
-  static Future<void> _downloadFrom(
+  /// 用单个源写 `.part`。已有内容时带 `Range` 续传；每 [_speedWindow] 统计一次速度，
+  /// 低于阈值且还有后备源时返回 Switch 让上层换源（已下字节保留）。
+  static Future<_TryResult> _trySource(
     _DownloadSource source,
-    File part,
-    int expectedSize,
-    bool sizeExact,
+    File part, {
+    required int expectedSize,
+    required bool hasFallback,
     void Function(int received, int total, int speedBps, String source)?
         onProgress,
-  ) async {
-    final client = HttpClient()
-      ..connectionTimeout = const Duration(seconds: 20);
+  }) async {
+    final client = HttpClient()..connectionTimeout = _downloadConnectTimeout;
     try {
-      var start = 0;
-      if (part.existsSync()) {
-        start = part.lengthSync();
-        if (sizeExact && expectedSize > 0 && start >= expectedSize) {
-          part.deleteSync();
-          start = 0;
-        }
+      var existing = part.existsSync() ? part.lengthSync() : 0;
+      if (expectedSize > 0 && existing > expectedSize) {
+        part.deleteSync();
+        existing = 0;
       }
       final req = await client.getUrl(Uri.parse(source.url));
       req.headers.set('User-Agent', 'MD3Music-COUI-Updater');
-      if (start > 0) req.headers.set('Range', 'bytes=$start-');
-      final resp = await req.close().timeout(const Duration(seconds: 9));
-      if (resp.statusCode != 200 && resp.statusCode != 206) {
-        throw UpdateException('HTTP ${resp.statusCode}');
+      if (existing > 0) req.headers.set(HttpHeaders.rangeHeader, 'bytes=$existing-');
+      final resp = await req.close().timeout(_downloadResponseTimeout);
+      final status = resp.statusCode;
+      if (status != 200 && status != 206) {
+        return _TryResult.switchSource('HTTP $status');
       }
-      // 200 = 服务端忽略了 Range、给的是完整文件，必须从头写。
-      if (resp.statusCode == 200 && start > 0) {
-        part.deleteSync();
-        start = 0;
-      }
-      // 总大小优先级：API 精确大小 → Content-Range 里的精确总长
-      // → Content-Length → Atom 页面估算值（仅用于画进度，不参与校验）。
-      var total = sizeExact ? expectedSize : 0;
+      final append = status == 206 && existing > 0;
+      final remaining = resp.contentLength;
+      var total = expectedSize > 0 ? expectedSize : 0;
       if (total <= 0) {
-        final cr = resp.headers.value('content-range');
+        final cr = resp.headers.value(HttpHeaders.contentRangeHeader);
         if (cr != null) {
           final slash = cr.lastIndexOf('/');
           if (slash >= 0) {
@@ -696,23 +988,24 @@ class AutoUpdateService {
           }
         }
       }
-      if (total <= 0 && resp.contentLength > 0) total = resp.contentLength;
-      final bool totalIsEstimate = total <= 0;
-      if (total <= 0) total = expectedSize;
-
-      final raf =
-          part.openSync(mode: start > 0 ? FileMode.append : FileMode.write);
+      if (total <= 0 && remaining > 0) {
+        total = append ? existing + remaining : remaining;
+      }
+      var written = append ? existing : 0;
+      final raf = part.openSync(mode: append ? FileMode.append : FileMode.write);
+      var windowAt = DateTime.now().millisecondsSinceEpoch;
+      var windowBytes = 0;
+      var speed = 0;
+      var lastPct = -1;
+      var lastEmitAt = windowAt;
+      String? switchReason;
       try {
-        if (start > 0) raf.truncateSync(start);
-        var written = start;
-        // 进度按「上次上报值」节流：百分比变化或每 350ms 至少回调一次（刷新速度/已下载量）。
-        var lastEmitAt = DateTime.now().millisecondsSinceEpoch;
-        var lastPct = -1;
-        var windowAt = lastEmitAt;
-        var windowBytes = 0;
-        var speed = 0;
+        if (append && raf.lengthSync() != existing) {
+          raf.truncateSync(existing);
+          raf.setPositionSync(existing);
+        }
         onProgress?.call(written, total, 0, source.label);
-        await for (final chunk in resp) {
+        await for (final chunk in resp.timeout(_downloadIdleTimeout)) {
           raf.writeFromSync(chunk);
           written += chunk.length;
           windowBytes += chunk.length;
@@ -720,27 +1013,41 @@ class AutoUpdateService {
           final elapsed = now - windowAt;
           if (elapsed >= 500) {
             speed = (windowBytes * 1000) ~/ elapsed;
-            windowAt = now;
-            windowBytes = 0;
           }
-          final int pct;
-          if (total > 0) {
-            pct = ((written * 100) ~/ total)
-                .clamp(0, totalIsEstimate ? 99 : 100)
-                .toInt();
-          } else {
-            pct = 0;
-          }
+          final pct = total > 0
+              ? ((written * 100) ~/ total).clamp(0, 100).toInt()
+              : 0;
           if (pct != lastPct || now - lastEmitAt >= 350) {
             lastPct = pct;
             lastEmitAt = now;
             onProgress?.call(written, total, speed, source.label);
           }
+          if (elapsed >= _speedWindow.inMilliseconds) {
+            final winSpeed = (windowBytes * 1000) ~/ elapsed;
+            speed = winSpeed;
+            windowAt = now;
+            windowBytes = 0;
+            final unfinished = total <= 0 || written < total;
+            if (hasFallback && unfinished && winSpeed < _minSpeedBps) {
+              onProgress?.call(written, total, winSpeed, source.label);
+              switchReason = '当前源过慢（${winSpeed ~/ 1024} KB/s）';
+              break;
+            }
+          }
         }
-        onProgress?.call(written, total, speed, source.label);
       } finally {
         raf.closeSync();
       }
+      if (switchReason != null) return _TryResult.switchSource(switchReason);
+      if (total > 0 && written < total) {
+        return _TryResult.switchSource('连接中断（$written / $total 字节）');
+      }
+      onProgress?.call(written, total, speed, source.label);
+      return const _TryResult.done();
+    } catch (e) {
+      return _TryResult.switchSource(
+        '网络中断：${e.toString().replaceFirst('Exception: ', '')}',
+      );
     } finally {
       client.close(force: true);
     }
@@ -759,7 +1066,7 @@ class AutoUpdateService {
       if (hasDigest && !_sha256Matches(file, digest)) return false;
       return true;
     }
-    // 估算大小（Atom 兜底）不可靠：只有摘要匹配才认，否则重新下载。
+    // 估算大小（Atom / 网页兜底）不可靠：只有摘要匹配才认，否则重新下载。
     if (!hasDigest) return false;
     return file.lengthSync() > 0 && _sha256Matches(file, digest);
   }
@@ -775,7 +1082,8 @@ class AutoUpdateService {
   }
 
   static bool _sha256Matches(File file, String hex) {
-    final expected = (hex.startsWith('sha256:') ? hex.substring(7) : hex).trim().toLowerCase();
+    final expected =
+        (hex.startsWith('sha256:') ? hex.substring(7) : hex).trim().toLowerCase();
     if (expected.length != 64) return true;
     final actual = sha256.convert(file.readAsBytesSync()).toString();
     return actual == expected;
@@ -789,6 +1097,7 @@ class AutoUpdateService {
     final client = HttpClient();
     try {
       final req = await client.getUrl(Uri.parse(url));
+      req.headers.set('User-Agent', 'MD3Music-COUI-Updater');
       final resp = await req.close().timeout(const Duration(seconds: 10));
       if (resp.statusCode != 200) return null;
       final text = (await utf8.decoder.bind(resp).join()).trim().split(' ').first;
@@ -809,10 +1118,68 @@ class UpdateException implements Exception {
   String toString() => message;
 }
 
+class _Mirror {
+  const _Mirror(this.label, this.prefix);
+  final String label;
+  final String prefix;
+}
+
+enum _ApiKind { ok, notModified, failed }
+
+class _ApiResult {
+  const _ApiResult.ok(UpdateRelease this.release, this.etag)
+      : kind = _ApiKind.ok,
+        message = null;
+  const _ApiResult.notModified()
+      : kind = _ApiKind.notModified,
+        release = null,
+        etag = '',
+        message = null;
+  const _ApiResult.failed(String this.message)
+      : kind = _ApiKind.failed,
+        release = null,
+        etag = '';
+
+  final _ApiKind kind;
+  final UpdateRelease? release;
+  final String etag;
+  final String? message;
+}
+
+class _CachedRelease {
+  const _CachedRelease({
+    required this.release,
+    required this.fetchedAt,
+    required this.etag,
+    required this.usedApi,
+  });
+
+  final UpdateRelease release;
+  final int fetchedAt;
+  final String etag;
+  final bool usedApi;
+}
+
 class _DownloadSource {
   const _DownloadSource(this.label, this.url);
   final String label;
   final String url;
+}
+
+class _ProbedSource {
+  const _ProbedSource(this.source, this.bps);
+  final _DownloadSource source;
+  final int bps;
+}
+
+class _TryResult {
+  const _TryResult.done()
+      : ok = true,
+        reason = null;
+  const _TryResult.switchSource(String this.reason) : ok = false;
+
+  final bool ok;
+  final String? reason;
 }
 
 class UpdateAsset {
@@ -829,8 +1196,8 @@ class UpdateAsset {
   final String downloadUrl;
   final String digest;
 
-  /// [size] 是否为精确字节数。GitHub API 给的是精确值；Atom 兜底从页面
-  /// HTML 抓的「23.1 MB」只是估算，只能拿来画进度，不能当完整性校验依据。
+  /// [size] 是否为精确字节数。GitHub API 给的是精确值；Atom / 网页兜底从页面
+  /// HTML 抓的「23.1 MB」或拿不到体积时只是估算，只能拿来画进度，不能当完整性校验依据。
   final bool sizeExact;
 }
 

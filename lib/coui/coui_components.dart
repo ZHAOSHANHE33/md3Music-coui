@@ -1,9 +1,9 @@
 import 'dart:ui' as ui;
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../core/utils/app_haptics.dart';
 import '../modules/player/full_player_route.dart';
 import '../providers/player_provider.dart';
 import '../widgets/smart_artwork_image.dart';
@@ -102,11 +102,7 @@ class CouiTopBar extends StatelessWidget {
                 child: Row(
                   children: [
                     if (leading != null)
-                      CouiGlassContainer(
-                        radius: 22,
-                        padding: const EdgeInsets.all(10),
-                        child: leading!,
-                      )
+                      _CouiTopBarChip(child: leading!)
                     else
                       const SizedBox(width: 44),
                     const SizedBox(width: 6),
@@ -128,11 +124,7 @@ class CouiTopBar extends StatelessWidget {
                     ),
                     ...actions.map((a) => Padding(
                           padding: const EdgeInsets.only(left: 4),
-                          child: CouiGlassContainer(
-                            radius: 22,
-                            padding: const EdgeInsets.all(10),
-                            child: a,
-                          ),
+                          child: _CouiTopBarChip(child: a),
                         )),
                   ],
                 ),
@@ -141,6 +133,34 @@ class CouiTopBar extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// 顶栏里的小胶囊外壳：顶栏本身已有一层全宽 BackdropFilter，里面的按钮再套
+/// `CouiGlassContainer` 只是多一层嵌套模糊（不可见、却每帧多一次离屏渲染）。
+/// 这里只保留与原玻璃外壳一致的填充混色 + 白光描边。
+class _CouiTopBarChip extends StatelessWidget {
+  const _CouiTopBarChip({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final ext = CouiThemeExtension.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final mix = scheme.primary.withValues(alpha: ext.materialMixAlpha);
+    final blend = scheme.secondary.withValues(alpha: ext.materialBlendAlpha);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Color.alphaBlend(blend, mix),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: ext.contourAlpha),
+          width: 1,
+        ),
+      ),
+      child: Padding(padding: const EdgeInsets.all(10), child: child),
     );
   }
 }
@@ -182,7 +202,7 @@ class _CouiNavigationBarState extends State<CouiNavigationBar> {
     final idx = (x / itemWidth).floor().clamp(0, widget.destinations.length - 1);
     if (idx != _dragPreview) {
       setState(() => _dragPreview = idx);
-      HapticFeedback.selectionClick();
+      AppHaptics.tick(HapticCategory.navigation);
     }
   }
 

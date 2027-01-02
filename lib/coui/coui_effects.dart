@@ -185,7 +185,9 @@ class CouiSpotlight extends StatefulWidget {
 class _CouiSpotlightState extends State<CouiSpotlight>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
-  Offset? _local;
+  // 跟手位置用 ValueNotifier 推给 AnimatedBuilder 局部重绘：原先每次
+  // onPointerMove 都 setState，会在滑动时反复重建整块子树。
+  final ValueNotifier<Offset?> _local = ValueNotifier<Offset?>(null);
 
   @override
   void initState() {
@@ -199,12 +201,13 @@ class _CouiSpotlightState extends State<CouiSpotlight>
   @override
   void dispose() {
     _controller.dispose();
+    _local.dispose();
     super.dispose();
   }
 
   void _update(Offset? pos) {
     if (!widget.enabled) return;
-    setState(() => _local = pos);
+    _local.value = pos;
     if (pos != null) {
       _controller.forward();
     } else {
@@ -221,9 +224,9 @@ class _CouiSpotlightState extends State<CouiSpotlight>
       onPointerUp: (_) => _update(null),
       onPointerCancel: (_) => _update(null),
       child: AnimatedBuilder(
-        animation: _controller,
+        animation: Listenable.merge(<Listenable>[_controller, _local]),
         builder: (context, child) {
-          final pos = _local;
+          final pos = _local.value;
           final alpha = widget.intensity * _controller.value;
           return CustomPaint(
             foregroundPainter: (pos == null || alpha <= 0.001)
@@ -299,7 +302,9 @@ class CouiAmbientOverlay extends StatefulWidget {
 class _CouiAmbientOverlayState extends State<CouiAmbientOverlay>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
-  Offset? _globalPos;
+  // 指针位置走 ValueNotifier：全屏氛围层只重绘自己的 CustomPaint，
+  // 不再每帧 setState 重建挂在 MaterialApp 顶上的整棵树。
+  final ValueNotifier<Offset?> _globalPos = ValueNotifier<Offset?>(null);
 
   @override
   void initState() {
@@ -313,11 +318,12 @@ class _CouiAmbientOverlayState extends State<CouiAmbientOverlay>
   @override
   void dispose() {
     _controller.dispose();
+    _globalPos.dispose();
     super.dispose();
   }
 
   void _update(Offset? pos) {
-    setState(() => _globalPos = pos);
+    _globalPos.value = pos;
     if (pos != null) {
       _controller.forward();
     } else {
@@ -339,13 +345,15 @@ class _CouiAmbientOverlayState extends State<CouiAmbientOverlay>
           widget.child,
           Positioned.fill(
             child: IgnorePointer(
-              child: AnimatedBuilder(
-                animation: _controller,
-                builder: (context, _) => CustomPaint(
-                  painter: _CouiAmbientPainter(
-                    spotlight: _globalPos,
-                    intensity: 0.10 * _controller.value,
-                    contourAlpha: ext.contourAlpha,
+              child: RepaintBoundary(
+                child: AnimatedBuilder(
+                  animation: Listenable.merge(<Listenable>[_controller, _globalPos]),
+                  builder: (context, _) => CustomPaint(
+                    painter: _CouiAmbientPainter(
+                      spotlight: _globalPos.value,
+                      intensity: 0.10 * _controller.value,
+                      contourAlpha: ext.contourAlpha,
+                    ),
                   ),
                 ),
               ),

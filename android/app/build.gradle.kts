@@ -140,7 +140,12 @@ android {
     // 改回压缩后 APK 约 -14MB，代价是安装时解压 .so、安装占用 +12~16MB。
     // 详见 docs/plans/2026-11-12-apk-size-optimization-plan.md。
     packaging {
-        jniLibs.useLegacyPackaging = true
+        jniLibs {
+            useLegacyPackaging = true
+            // COUI 瘦身：libsqlite3.so 只服务 Windows/Linux 桌面的 sqflite_common_ffi，
+            // Android 上听歌统计走 sqflite 平台实现（系统自带 SQLite），不打进 APK。
+            excludes += "**/libsqlite3.so"
+        }
     }
 
     // 新 API 用在低于 minSdk 的设备 = 运行时 NoSuchMethodError 必崩。issue #130 的教训：
